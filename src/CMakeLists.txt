@@ -10,6 +10,8 @@ add_executable(${PROJECT_NAME}
     graph.h
     expression.cpp
     expression.h
+    matrix.cpp
+    matrix.h
     logger.cpp
     logger.h
     vars.h

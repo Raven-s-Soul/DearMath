@@ -79,6 +79,31 @@ void Console::commandEnter(Graph &graph, bool &showGraph, VarStore &vars)
     {
         // Assignment: tryAssignment already echoed the outcome.
     }
+    else if (math::referencesMatrix(input, vars.matrices()))
+    {
+        // The line uses vectors/matrices: go through the matrix layer.
+        std::string out(ANSWERS);
+        math::MatResult r = math::matEval(input, vars.matrices());
+        if (r.ok)
+        {
+            if (r.isMatrix)
+            {
+                vars.set("ans", r.matrix, true);
+                out += "= " + math::formatMatrix(r.matrix) + " \n";
+            }
+            else
+            {
+                vars.set("ans", r.number, true);
+                out += "= " + math::formatNumber(r.number) + " \n";
+            }
+            logger.log(out, colResult);
+        }
+        else
+        {
+            out += r.error + " \n";
+            logger.log(out, colError);
+        }
+    }
     else
     {
         math::Value v = math::evaluateExpression(input, vars.values());
@@ -117,7 +142,32 @@ bool Console::tryAssignment(const std::string &input, VarStore &vars)
         return true;
     }
 
-    math::Value v = math::evaluateExpression(trim(input.substr(eq + 1)), vars.values());
+    std::string rhs = trim(input.substr(eq + 1));
+    if (math::referencesMatrix(rhs, vars.matrices()))
+    {
+        // Right side uses vectors/matrices (stored ones or literals).
+        math::MatResult r = math::matEval(rhs, vars.matrices());
+        if (!r.ok)
+        {
+            out += r.error + " \n";
+            logger.log(out, colError);
+            return true;
+        }
+        if (r.isMatrix)
+        {
+            vars.set(name, r.matrix, false);
+            out += name + " = " + math::formatMatrix(r.matrix) + "  (stored) \n";
+        }
+        else
+        {
+            vars.set(name, r.number, false);
+            out += name + " = " + math::formatNumber(r.number) + "  (stored) \n";
+        }
+        logger.log(out, colInfo);
+        return true;
+    }
+
+    math::Value v = math::evaluateExpression(rhs, vars.values());
     if (!v.ok)
     {
         out += v.error + " \n";
@@ -146,6 +196,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         out.clear();
         logger.log(out + "Type an expression to evaluate it (e.g. 2+3*sin(pi/4)). \n", colInfo);
         logger.log(out + "Assign a variable:  a = 1 + 2*3  (reusable later) \n", colInfo);
+        logger.log(out + "Vectors/matrices:  v = [1, 2, 3]   m = [[1,2],[3,4]] \n", colInfo);
+        logger.log(out + "Matrix math:  2*v   m*m   det(m)   dot(a, b)   tr(m) \n", colInfo);
         logger.log(out + "Each result is also stored in the auto variable 'ans' \n", colInfo);
         logger.log(out + ":help            show this help \n", colInfo);
         logger.log(out + ":clear           clear the log panel \n", colInfo);
@@ -172,9 +224,12 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             logger.log(out, colInfo);
             return;
         }
-        for (const auto &kv : vars.values())
+        for (const auto &kv : vars.all())
         {
-            std::string line = "  " + kv.first + " = " + math::formatNumber(kv.second);
+            std::string line = "  " + kv.first + " = " +
+                (kv.second.kind == VarStore::Kind::Matrix
+                     ? math::formatMatrix(kv.second.matrix)
+                     : math::formatNumber(kv.second.value));
             if (vars.isGenerated(kv.first))
                 line += "  (auto)";
             logger.log(line + " \n", colInfo);

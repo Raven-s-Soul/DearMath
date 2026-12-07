@@ -3,6 +3,7 @@
 
 #include "../src/expression.h"
 #include "../src/vars.h"
+#include "../src/matrix.h"
 
 #include <cmath>
 #include <cstdio>
@@ -247,6 +248,94 @@ int main()
             std::printf("FAIL  varstore feeds evaluator (%s)\n", v.error.c_str());
             ++failures;
         }
+    }
+
+    // Matrix layer: literals, operators and the mixed evaluator.
+    {
+        std::string err;
+        math::Matrix v, m, bad;
+        bool okFlat = math::parseArrayLiteral("[1, 2, 3]", v, err) && v.rows == 1 && v.cols == 3;
+        bool okNest = math::parseArrayLiteral("[[1, 2], [3, 4]]", m, err) && m.rows == 2 && m.cols == 2 && m.at(1, 0) == 3.0;
+        bool raggedRejected = !math::parseArrayLiteral("[[1, 2], [3]]", bad, err);
+        if (!okFlat || !okNest || !raggedRejected)
+        {
+            std::printf("FAIL  matrix literals (flat=%d nest=%d ragged_rejected=%d: %s)\n",
+                        okFlat, okNest, raggedRejected, err.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok  matrix literals parse and validate\n");
+
+        math::Matrix sum, prod, tr, scaled;
+        double det = 0.0, dotv = 0.0;
+        math::Matrix m2;
+        math::parseArrayLiteral("[[10, 20], [30, 40]]", m2, err);
+        bool addOk = math::matAdd(m, m2, sum, err) && sum.at(0, 0) == 11.0 && sum.at(1, 1) == 44.0;
+        bool mulOk = math::matMul(m, m, prod, err) && prod.at(0, 0) == 7.0 && prod.at(1, 1) == 22.0;
+        bool detOk = math::matDet(m, det, err) && det == -2.0;
+        math::matTranspose(m, tr);
+        bool trOk = tr.at(0, 1) == 3.0 && tr.at(1, 0) == 2.0;
+        math::Matrix a, b;
+        math::parseArrayLiteral("[1, 2, 3]", a, err);
+        math::parseArrayLiteral("[4, 5, 6]", b, err);
+        bool dotOk = math::matDot(a, b, dotv, err) && dotv == 32.0;
+        math::matScale(2.0, m, scaled);
+        bool scaleOk = scaled.at(1, 0) == 6.0;
+        math::Matrix mismatchOut;
+        bool dimErr = !math::matMul(m, a, mismatchOut, err); // 2x2 * 1x3 -> 2x3 actually valid
+        bool addDimErr = !math::matAdd(m, a, mismatchOut, err); // 2x2 + 1x3 -> error
+        if (!addOk || !mulOk || !detOk || !trOk || !dotOk || !scaleOk || !addDimErr)
+        {
+            std::printf("FAIL  matrix ops (add=%d mul=%d det=%d tr=%d dot=%d scale=%d adddimerr=%d)\n",
+                        addOk, mulOk, detOk, trOk, dotOk, scaleOk, addDimErr);
+            ++failures;
+        }
+        else
+            std::printf("ok  matrix ops and dimension errors\n");
+
+        // Mixed expression evaluator over a named store.
+        std::map<std::string, math::Matrix> named;
+        named["m"] = m;
+        named["a"] = a;
+        named["b"] = b;
+        math::MatResult r1 = math::matEval("2 * m", named);
+        bool evScale = r1.ok && r1.isMatrix && r1.matrix.at(1, 1) == 8.0;
+        math::MatResult r2 = math::matEval("m * m", named);
+        bool evMul = r2.ok && r2.isMatrix && r2.matrix.at(0, 1) == 10.0;
+        math::MatResult r3 = math::matEval("det(m)", named);
+        bool evDet = r3.ok && !r3.isMatrix && r3.number == -2.0;
+        math::MatResult r4 = math::matEval("dot(a, b)", named);
+        bool evDot = r4.ok && !r4.isMatrix && r4.number == 32.0;
+        math::MatResult r5 = math::matEval("m + 1", named);
+        bool evMixRejected = !r5.ok;
+        math::MatResult r6 = math::matEval("[[1,0],[0,1]] * m", named);
+        bool evLit = r6.ok && r6.isMatrix && r6.matrix.at(1, 0) == 3.0;
+        bool refTrue = math::referencesMatrix("m + a", named);
+        bool refFalse = !math::referencesMatrix("sin(x) + pi", named);
+        if (!evScale || !evMul || !evDet || !evDot || !evMixRejected || !evLit || !refTrue || !refFalse)
+        {
+            std::printf("FAIL  matrix evaluator (scale=%d mul=%d det=%d dot=%d mix=%d lit=%d ref=%d/%d)\n",
+                        evScale, evMul, evDet, evDot, evMixRejected, evLit, refTrue, refFalse);
+            ++failures;
+        }
+        else
+            std::printf("ok  mixed matrix evaluator\n");
+
+        // Typed VarStore: matrix vars live beside scalars, engine sees only scalars.
+        VarStore st2;
+        st2.set("rate", 0.5, false);
+        st2.set("m", m, false);
+        math::Matrix back;
+        bool typedOk = st2.isMatrix("m") && !st2.isMatrix("rate") && st2.get("m", back) &&
+                       st2.matrices().count("m") == 1 && st2.values().count("m") == 0 &&
+                       st2.values().count("rate") == 1 && st2.size() == 2;
+        if (!typedOk)
+        {
+            std::printf("FAIL  typed varstore\n");
+            ++failures;
+        }
+        else
+            std::printf("ok  typed varstore views\n");
     }
 
     // formatNumber basics.

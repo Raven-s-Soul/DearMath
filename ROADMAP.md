@@ -13,10 +13,12 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   also lands in the auto variable `ans` (marked `(auto)` everywhere).
 - ✔ Variables window (side panel): lists name + value; click a variable to open
   a small popup editor; every edit is echoed to the Logs window.
-- ✘ Types beyond scalars: vectors (`v = [1, 2, 3]`) and matrices
+- ✔ Types beyond scalars: vectors (`v = [1, 2, 3]`) and matrices
   (`m = [[1,2],[3,4]]`), with a grid-style popup editor for them.
-- ✘ Operators for vectors/matrices: +, scalar *, dot product, matmul, determinant.
-- ✘ Unit tests for the variable store and matrix operations.
+- ✔ Operators for vectors/matrices: +, -, scalar *, matmul, dot, det, tr
+  (console layer; the scalar engine itself is untouched).
+- ✔ Unit tests for the variable store and matrix operations.
+- ✘ Vectors/matrices in the CLI (currently scalar-only there).
 
 ### Variable store daemon (separate small project, same repo or sibling)
 - ✘ Localhost-only background app: the single place variables live, so any app
