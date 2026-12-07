@@ -24,8 +24,8 @@ static void glfw_error_callback(int error, const char *description)
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-// True when imgui.ini already stores a dock layout ([DockNode] sections).
-// Used to build the default tiled layout only on the very first run.
+// True when imgui.ini already stores a dock layout ("[Docking][Data]" tree
+// section). Used to build the default tiled layout only on the very first run.
 static bool hasSavedDockLayout()
 {
     const char *ini = ImGui::GetIO().IniFilename;
@@ -40,7 +40,7 @@ static bool hasSavedDockLayout()
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
         content.append(buf, n);
     fclose(f);
-    return content.find("[DockNode]") != std::string::npos;
+    return content.find("[Docking][Data]") != std::string::npos;
 }
 
 int main()

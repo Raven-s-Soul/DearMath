@@ -49,8 +49,7 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✘ Optional: imgui.ini under version control? No — keep out (user layout).
 
 ## Known small issues
-- `imgui.ini` layout resets if you never close the app through the window
-  (settings save happens on clean exit only).
+- Layout auto-saves while running (imgui.ini); only events-free sessions skip saves.
 - Busy CPU is gone at idle, but active bursts still render at 60 fps even if
   all windows are detached viewports.
 - Console `text[256]` truncates very long expressions silently.
