@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <complex>
+#include <map>
 #include <string>
 
 namespace
@@ -122,12 +124,14 @@ int main()
     expectValue("atan2(1,1)", 0.78539816339744830962);
     expectValue("2+3*sin(pi/4)", 2.0 + 3.0 * 0.7071067811865475244);
 
-    // Domain results are IEEE: sqrt(-1) is nan, 1/0 is inf (no parse error).
+    // Domain results: sqrt(-1) now resolves in the complex domain (1i),
+    // while pure-real IEEE cases like 1/0 keep inf semantics.
     {
         math::Value v = math::evaluateExpression("sqrt(-1)");
-        if (!v.ok || !std::isnan(v.number))
+        if (!v.ok || v.number != 0.0 || v.imag != 1.0)
         {
-            std::printf("FAIL  sqrt(-1) expected nan value, ok=%d\n", int(v.ok));
+            std::printf("FAIL  sqrt(-1) expected 1i, ok=%d re=%g im=%g\n",
+                        int(v.ok), v.number, v.imag);
             ++failures;
         }
         v = math::evaluateExpression("1/0");
@@ -442,6 +446,110 @@ int main()
         }
     }
 
+    // Complex numbers: i, hidden complex roots, helpers, complex variables.
+    {
+        struct CCase
+        {
+            const char *src;
+            double re;
+            double im;
+        };
+        const CCase cases[] = {
+            {"(1+i)*(1-i)", 2.0, 0.0},
+            {"i^2", -1.0, 0.0},
+            {"i*i", -1.0, 0.0},
+            {"1/i", 0.0, -1.0},
+            {"sqrt(-4)", 0.0, 2.0},
+            {"sqrt(i)", 0.70710678118654752440, 0.70710678118654752440},
+            {"exp(i*pi)", -1.0, 0.0},
+            {"abs(3+4i)", 5.0, 0.0},
+            {"1/(2+i)", 0.4, -0.2},
+            {"ln(i)", 0.0, 1.5707963267948966192},
+            {"conj(3+4i)", 3.0, -4.0},
+            {"re(3+4i)", 3.0, 0.0},
+            {"im(3+4i)", 4.0, 0.0},
+            {"arg(3+4i)", 0.92729521800161223243, 0.0},
+            {"2i", 0.0, 2.0},
+            {"-i", 0.0, -1.0},
+            {"(3+4i)/5", 0.6, 0.8},
+        };
+        bool cAllOk = true;
+        const char *bad = "";
+        for (const CCase &c : cases)
+        {
+            math::Value v = math::evaluateExpression(c.src);
+            if (!v.ok || !closeTo(v.number, c.re, 1e-9) || !closeTo(v.imag, c.im, 1e-9))
+            {
+                cAllOk = false;
+                bad = c.src;
+                break;
+            }
+        }
+        if (cAllOk)
+            std::printf("ok  complex expressions\n");
+        else
+        {
+            std::printf("FAIL  complex expression (%s)\n", bad);
+            ++failures;
+        }
+
+        // Real semantics preserved when nothing complex is involved.
+        {
+            math::Value v = math::evaluateExpression("sqrt(4)");
+            if (!v.ok || v.number != 2.0 || v.imag != 0.0 || math::formatComplex(2.0, 0.0) != "2")
+            {
+                std::printf("FAIL  complex mode leaks into real results\n");
+                ++failures;
+            }
+        }
+        // Unsupported complex operations are rejected with a message.
+        {
+            math::Value v = math::evaluateExpression("floor(i)");
+            if (v.ok || v.error.empty())
+            {
+                std::printf("FAIL  floor(i) should be rejected\n");
+                ++failures;
+            }
+            v = math::evaluateExpression("i % 2");
+            if (v.ok || v.error.empty())
+            {
+                std::printf("FAIL  i %% 2 should be rejected\n");
+                ++failures;
+            }
+        }
+        // Complex variables through the store-facing overload.
+        {
+            std::map<std::string, std::complex<double>> cv;
+            cv["z"] = std::complex<double>(2.0, 3.0);
+            cv["w"] = std::complex<double>(1.0, 0.0); // real-valued complex var
+            math::Value v = math::evaluateExpression("z*i + w", cv);
+            bool okZ = v.ok && closeTo(v.number, -2.0, 1e-9) && closeTo(v.imag, 2.0, 1e-9);
+            // A store with only real values must not change 1/0 semantics.
+            math::Value d = math::evaluateExpression("1/0", cv);
+            bool okD = d.ok && d.imag == 0.0 && d.number > 1e300;
+            if (!okZ || !okD)
+            {
+                std::printf("FAIL  complex variables (z=%d w=%d)\n", okZ, okD);
+                ++failures;
+            }
+            else
+                std::printf("ok  complex variables + real store passthrough\n");
+        }
+        // Printing.
+        {
+            bool fmtOk = math::formatComplex(3.0, 4.0) == "3 + 4i" &&
+                         math::formatComplex(0.0, 1.0) == "i" &&
+                         math::formatComplex(0.0, -1.0) == "-i" &&
+                         math::formatComplex(2.0, -1.0) == "2 - i" &&
+                         math::formatComplex(5.0, 0.0) == "5";
+            if (!fmtOk)
+            {
+                std::printf("FAIL  formatComplex\n");
+                ++failures;
+            }
+        }
+    }
+
     // Matrix layer: literals, operators and the mixed evaluator.
     {
         std::string err;
@@ -512,6 +620,59 @@ int main()
         }
         else
             std::printf("ok  mixed matrix evaluator\n");
+
+        // Extended vector/matrix functions.
+        math::Matrix eye3 = math::matEye(3);
+        bool eyeOk = eye3.rows == 3 && eye3.at(2, 2) == 1.0 && eye3.at(0, 1) == 0.0;
+        math::Matrix v34;
+        math::parseArrayLiteral("[3, 4]", v34, err);
+        bool normOk = closeTo(math::matNorm(v34), 5.0);
+        math::Matrix ex, ey, crossOut;
+        math::parseArrayLiteral("[1, 0, 0]", ex, err);
+        math::parseArrayLiteral("[0, 1, 0]", ey, err);
+        bool crossOk = math::matCross(ex, ey, crossOut, err) && crossOut.d[2] == 1.0;
+        math::Matrix minv;
+        bool invOk = math::matInv(m, minv, err) && closeTo(minv.at(0, 0), -2.0) &&
+                     closeTo(minv.at(1, 1), -0.5); // inverse of [[1,2],[3,4]]
+        math::Matrix prod2;
+        bool invProd = invOk && math::matMul(m, minv, prod2, err) &&
+                       closeTo(prod2.at(0, 0), 1.0, 1e-9) && closeTo(prod2.at(1, 0), 0.0, 1e-9);
+        math::Matrix sing, singInv;
+        math::parseArrayLiteral("[[1, 2], [2, 4]]", sing, err);
+        bool singularRejected = !math::matInv(sing, singInv, err);
+        math::Matrix bs, xs;
+        math::parseArrayLiteral("[[2, 1], [1, 3]]", bs, err);
+        math::parseArrayLiteral("[4, 5]", xs, err);
+        bool solveOk = math::matSolve(bs, xs, xs, err) && closeTo(xs.d[0], 1.4, 1e-9) &&
+                       closeTo(xs.d[1], 1.2, 1e-9);
+        if (!eyeOk || !normOk || !crossOk || !invProd || !singularRejected || !solveOk)
+        {
+            std::printf("FAIL  extended matrix fns (eye=%d norm=%d cross=%d inv=%d sing=%d solve=%d)\n",
+                        eyeOk, normOk, crossOk, invProd, singularRejected, solveOk);
+            ++failures;
+        }
+        else
+            std::printf("ok  extended matrix functions\n");
+
+        math::MatResult f1 = math::matEval("norm(a)", named);
+        bool fnNorm = f1.ok && !f1.isMatrix && closeTo(f1.number, std::sqrt(14.0), 1e-9);
+        math::MatResult f2 = math::matEval("cross([1, 0, 0], [0, 1, 0])", named);
+        bool fnCross = f2.ok && f2.isMatrix && f2.matrix.d[2] == 1.0;
+        math::MatResult f3 = math::matEval("inv(m) * m", named);
+        bool fnInv = f3.ok && f3.isMatrix && closeTo(f3.matrix.at(0, 0), 1.0, 1e-9) &&
+                     closeTo(f3.matrix.at(1, 0), 0.0, 1e-9);
+        math::MatResult f4 = math::matEval("element(2, 1, m)", named);
+        bool fnElem = f4.ok && !f4.isMatrix && f4.number == 3.0;
+        math::MatResult f5 = math::matEval("eye(3)", named);
+        bool fnEye = f5.ok && f5.isMatrix && f5.matrix.rows == 3;
+        if (!fnNorm || !fnCross || !fnInv || !fnElem || !fnEye)
+        {
+            std::printf("FAIL  matrix fns in evaluator (norm=%d cross=%d inv=%d elem=%d eye=%d)\n",
+                        fnNorm, fnCross, fnInv, fnElem, fnEye);
+            ++failures;
+        }
+        else
+            std::printf("ok  matrix functions in evaluator\n");
 
         // Typed VarStore: matrix vars live beside scalars, engine sees only scalars.
         VarStore st2;

@@ -2,6 +2,7 @@
 
 #include "matrix.h"
 
+#include <complex>
 #include <map>
 #include <set>
 #include <string>
@@ -13,12 +14,13 @@
 class VarStore
 {
 public:
-    enum class Kind { Scalar, Matrix };
+    enum class Kind { Scalar, Complex, Matrix };
 
     struct Entry
     {
         Kind kind = Kind::Scalar;
         double value = 0.0;
+        std::complex<double> cvalue{0.0, 0.0}; // Complex kind
         math::Matrix matrix;
     };
 
@@ -44,6 +46,23 @@ public:
         rebuildViews();
     }
 
+    // Complex assignment: real-valued results stay plain scalars.
+    void set(const std::string &name, const std::complex<double> &value, bool generated)
+    {
+        if (value.imag() == 0.0)
+        {
+            set(name, value.real(), generated);
+            return;
+        }
+        Entry e;
+        e.kind = Kind::Complex;
+        e.value = value.real();
+        e.cvalue = value;
+        entries_[name] = e;
+        trackGenerated(name, generated);
+        rebuildViews();
+    }
+
     bool get(const std::string &name, double &out) const
     {
         auto it = entries_.find(name);
@@ -60,6 +79,30 @@ public:
             return false;
         out = it->second.matrix;
         return true;
+    }
+
+    bool get(const std::string &name, std::complex<double> &out) const
+    {
+        auto it = entries_.find(name);
+        if (it == entries_.end())
+            return false;
+        if (it->second.kind == Kind::Complex)
+        {
+            out = it->second.cvalue;
+            return true;
+        }
+        if (it->second.kind == Kind::Scalar)
+        {
+            out = std::complex<double>(it->second.value, 0.0);
+            return true;
+        }
+        return false;
+    }
+
+    bool isComplex(const std::string &name) const
+    {
+        auto it = entries_.find(name);
+        return it != entries_.end() && it->second.kind == Kind::Complex;
     }
 
     Kind kindOf(const std::string &name) const
@@ -101,8 +144,11 @@ public:
     }
 
     // Scalar view fed to the compile-time engine (matrix names excluded).
+    // Scalars + complex values for the console/CLI evaluator. Plots keep
+    // using values(), which never sees complex entries (plots are real).
     const std::map<std::string, double> &values() const { return scalarView_; }
     const std::map<std::string, math::Matrix> &matrices() const { return matrixView_; }
+    const std::map<std::string, std::complex<double>> &complexes() const { return complexView_; }
 
     // Full listing for the Variables window and :vars.
     const std::map<std::string, Entry> &all() const { return entries_; }
@@ -127,18 +173,29 @@ private:
     {
         scalarView_.clear();
         matrixView_.clear();
+        complexView_.clear();
         for (const auto &kv : entries_)
         {
             if (kv.second.kind == Kind::Scalar)
+            {
                 scalarView_[kv.first] = kv.second.value;
+                complexView_[kv.first] = std::complex<double>(kv.second.value, 0.0);
+            }
+            else if (kv.second.kind == Kind::Complex)
+            {
+                complexView_[kv.first] = kv.second.cvalue;
+            }
             else
+            {
                 matrixView_[kv.first] = kv.second.matrix;
+            }
         }
     }
 
     std::map<std::string, Entry> entries_;
     std::map<std::string, double> scalarView_;
     std::map<std::string, math::Matrix> matrixView_;
+    std::map<std::string, std::complex<double>> complexView_;
     std::set<std::string> generated_;
     unsigned long long version_ = 0;
 };

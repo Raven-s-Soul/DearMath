@@ -34,7 +34,7 @@
 namespace
 {
 
-std::map<std::string, double> g_vars;
+std::map<std::string, std::complex<double>> g_vars;
 double g_xMin = -10.0, g_xMax = 10.0;
 
 bool isName(const std::string &s)
@@ -50,7 +50,7 @@ bool isName(const std::string &s)
 // Names the engine owns; assigning to them would only shadow confusingly.
 bool isReserved(const std::string &s)
 {
-    return s == "x" || s == "y" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "x" || s == "y" || s == "i" || s == "pi" || s == "e" || s == "tau" || s == "phi";
 }
 
 void printHelp()
@@ -73,7 +73,11 @@ void asciiPlot(const std::string &src)
 
     std::string err;
     math::Expression expr;
-    if (!expr.compile(src, true, &g_vars, err))
+    std::map<std::string, double> realVars; // plots stay real: complex vars are skipped
+    for (const auto &kv : g_vars)
+        if (kv.second.imag() == 0.0)
+            realVars[kv.first] = kv.second.real();
+    if (!expr.compile(src, true, &realVars, err))
     {
         std::printf("-> %s\n", err.c_str());
         return;
@@ -186,8 +190,9 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
     {
         if (g_vars.empty())
             std::printf("-> no variables stored\n");
-        for (auto &[name, v] : g_vars)
-            std::printf("  %s = %s\n", name.c_str(), math::formatNumber(v).c_str());
+        for (const auto &kv : g_vars)
+            std::printf("  %s = %s\n", kv.first.c_str(),
+                        math::formatComplex(kv.second.real(), kv.second.imag()).c_str());
         return true;
     }
     if (line.rfind(":forget", 0) == 0)
@@ -263,8 +268,9 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
                 anyError = true;
                 return true;
             }
-            g_vars[name] = v.number;
-            std::printf("%s = %s\n", name.c_str(), math::formatNumber(v.number).c_str());
+            g_vars[name] = std::complex<double>(v.number, v.imag);
+            std::printf("%s = %s\n", name.c_str(),
+                        math::formatComplex(v.number, v.imag).c_str());
             return true;
         }
         // Left side not a plain name: fall through (e.g. "2 = 3" errors below).
@@ -277,7 +283,7 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
         anyError = true;
     }
     else
-        std::printf("= %s\n", math::formatNumber(v.number).c_str());
+        std::printf("= %s\n", math::formatComplex(v.number, v.imag).c_str());
     return true;
 }
 
@@ -330,7 +336,7 @@ int main(int argc, char **argv)
             std::fprintf(stderr, "%s\n", v.error.c_str());
             return 1;
         }
-        std::printf("%s\n", math::formatNumber(v.number).c_str());
+        std::printf("%s\n", math::formatComplex(v.number, v.imag).c_str());
         return 0;
     }
 

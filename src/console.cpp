@@ -39,7 +39,7 @@ bool isName(const std::string &s)
 // Names owned by the engine: assigning to them would only shadow confusingly.
 bool isReservedName(const std::string &s)
 {
-    return s == "x" || s == "y" || s == "v" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "x" || s == "y" || s == "v" || s == "i" || s == "pi" || s == "e" || s == "tau" || s == "phi";
 }
 
 // Split "<expr> a b c": takes exactly 'count' whitespace-separated numbers
@@ -143,14 +143,15 @@ void Console::commandEnter(Graph &graph, bool &showGraph, VarStore &vars)
     }
     else
     {
-        math::Value v = math::evaluateExpression(input, vars.values());
+        math::Value v = math::evaluateExpression(input, vars.complexes());
         std::string out(ANSWERS);
         if (v.ok)
         {
             // Every plain evaluation also lands in the generated 'ans'
             // variable, so the latest result is always reusable.
-            vars.set("ans", v.number, true);
-            out += "= " + math::formatNumber(v.number) + " \n";
+            vars.set("ans", std::complex<double>(v.number, v.imag), true);
+            out += "= " + (v.imag != 0.0 ? math::formatComplex(v.number, v.imag)
+                                         : math::formatNumber(v.number)) + " \n";
             logger.log(out, colResult);
         }
         else
@@ -204,7 +205,7 @@ bool Console::tryAssignment(const std::string &input, VarStore &vars)
         return true;
     }
 
-    math::Value v = math::evaluateExpression(rhs, vars.values());
+    math::Value v = math::evaluateExpression(rhs, vars.complexes());
     if (!v.ok)
     {
         out += v.error + " \n";
@@ -212,8 +213,9 @@ bool Console::tryAssignment(const std::string &input, VarStore &vars)
         return true;
     }
 
-    vars.set(name, v.number, false);
-    out += name + " = " + math::formatNumber(v.number) + "  (stored) \n";
+    vars.set(name, std::complex<double>(v.number, v.imag), false);
+            out += name + " = " + (v.imag != 0.0 ? math::formatComplex(v.number, v.imag)
+                                              : math::formatNumber(v.number)) + "  (stored) \n";
     logger.log(out, colInfo);
     return true;
 }
@@ -234,7 +236,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + "Type an expression to evaluate it (e.g. 2+3*sin(pi/4)). \n", colInfo);
         logger.log(out + "Assign a variable:  a = 1 + 2*3  (reusable later) \n", colInfo);
         logger.log(out + "Vectors/matrices:  v = [1, 2, 3]   m = [[1,2],[3,4]] \n", colInfo);
-        logger.log(out + "Matrix math:  2*v   m*m   det(m)   dot(a, b)   tr(m) \n", colInfo);
+        logger.log(out + "Matrix math:  2*v  m*m  det(m)  dot(a,b)  tr(m)  norm(v)  cross(a,b) \n", colInfo);
+        logger.log(out + "             inv(m)  eye(3)  solve(m,b)  element(row,col,m) \n", colInfo);
+        logger.log(out + "Complex:  i = sqrt(-1)   (3+4i)*(1-i)   abs(3+4i)  conj(3+4i)  arg(3+4i) \n", colInfo);
         logger.log(out + "Each result is also stored in the auto variable 'ans' \n", colInfo);
         logger.log(out + ":help            show this help \n", colInfo);
         logger.log(out + ":clear           clear the log panel \n", colInfo);
@@ -272,7 +276,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             std::string line = "  " + kv.first + " = " +
                 (kv.second.kind == VarStore::Kind::Matrix
                      ? math::formatMatrix(kv.second.matrix)
-                     : math::formatNumber(kv.second.value));
+                     : kv.second.kind == VarStore::Kind::Complex
+                           ? math::formatComplex(kv.second.cvalue.real(), kv.second.cvalue.imag())
+                           : math::formatNumber(kv.second.value));
             if (vars.isGenerated(kv.first))
                 line += "  (auto)";
             logger.log(line + " \n", colInfo);

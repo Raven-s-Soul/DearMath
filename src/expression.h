@@ -1,5 +1,6 @@
 #pragma once
 
+#include <complex>
 #include <map>
 #include <string>
 #include <vector>
@@ -12,7 +13,8 @@ namespace math
 struct Value
 {
     bool ok = false;
-    double number = 0.0;
+    double number = 0.0; // real part (the whole value when imag == 0)
+    double imag = 0.0;   // != 0 marks a complex result (printed as a + bi)
     std::string error; // empty when ok
 };
 
@@ -63,6 +65,22 @@ public:
     // Evaluate with x, y and 'v' (the :ode2 derivative state).
     double evaluate(double x, double y, double v, bool &ok) const;
 
+    // Full compile with both variable worlds: real vars bake as Num nodes,
+    // complex-valued names bake as Num nodes carrying an imaginary part.
+    bool compile(const std::string &source, bool allowX, bool allowV,
+                 const std::map<std::string, double> *vars,
+                 const std::map<std::string, std::complex<double>> *cvars,
+                 std::string &error);
+
+    // True when the compiled tree involves the imaginary unit 'i' or a
+    // complex-valued variable (console routes those through the complex
+    // evaluator; plots stay strictly real).
+    bool usesComplexValues() const;
+
+    // Complex-domain evaluation: returns {re, im}; error set for operations
+    // undefined on complex numbers (% floor min ... with complex operands).
+    std::pair<double, double> evaluateComplexValue(std::string &error) const;
+
     // Symbolic derivative d/dx of the compiled tree: returns a new compiled
     // Expression (constant-folded + identity-simplified). error is set when
     // the tree contains something not differentiable symbolically.
@@ -81,6 +99,14 @@ Value evaluateExpression(const std::string &source);
 
 // One-shot evaluation with user-defined variables available.
 Value evaluateExpression(const std::string &source, const std::map<std::string, double> &vars);
+
+// Same with complex-valued variables (superset: real vars can be baked in
+// as complex numbers with imag 0). Results with imag != 0 are complex.
+Value evaluateExpression(const std::string &source,
+                         const std::map<std::string, std::complex<double>> &cvars);
+
+// "3 + 4i"-style rendering (im == 0 falls back to formatNumber).
+std::string formatComplex(double re, double im);
 
 // Compact number formatting shared by console and graph labels.
 std::string formatNumber(double v);

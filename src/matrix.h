@@ -44,6 +44,22 @@ bool matDot(const Matrix &a, const Matrix &b, double &out, std::string &error);
 // Determinant of a square matrix up to 6x6 (cofactor expansion).
 bool matDet(const Matrix &a, double &out, std::string &error);
 
+// Vector magnitude sqrt(sum of squares).
+double matNorm(const Matrix &a);
+
+// Cross product of two 3-element vectors -> 1x3 vector.
+bool matCross(const Matrix &a, const Matrix &b, Matrix &out, std::string &error);
+
+// Identity matrix of size n (n >= 1).
+Matrix matEye(int n);
+
+// Inverse via Gauss-Jordan with partial pivoting; singular matrices fail.
+bool matInv(const Matrix &a, Matrix &out, std::string &error);
+
+// Solve a * x = b (a square, b a vector of matching length). The result is
+// returned with the same shape as b (1xN for a flat literal).
+bool matSolve(const Matrix &a, const Matrix &b, Matrix &out, std::string &error);
+
 // Result of the mixed scalar/matrix expression layer.
 struct MatResult
 {

@@ -34,6 +34,7 @@ struct Node
 
     Kind kind = Num;
     double num = 0.0;
+    double imag = 0.0; // imaginary part (Num only: baked 'i' / complex vars)
     std::string name; // function name for Call
     std::unique_ptr<Node> lhs, rhs;
     std::vector<std::unique_ptr<Node>> args; // Call arguments
@@ -78,6 +79,10 @@ const std::map<std::string, UnaryFn> &unaryFunctions()
         m.insert({"ceil", +[](double v) { return std::ceil(v); }});
         m.insert({"round", +[](double v) { return std::round(v); }});
         m.insert({"sign", +[](double v) -> double { return (v > 0) - (v < 0); }});
+        m.insert({"re", +[](double v) { return v; }});
+        m.insert({"conj", +[](double v) { return v; }});
+        m.insert({"im", +[](double) { return 0.0; }});
+        m.insert({"arg", +[](double v) { return v >= 0.0 ? 0.0 : 3.14159265358979323846; }});
         m.insert({"sec", +[](double v) { return 1.0 / std::cos(v); }});
         m.insert({"csc", +[](double v) { return 1.0 / std::sin(v); }});
         m.insert({"cot", +[](double v) { return 1.0 / std::tan(v); }});
@@ -245,8 +250,9 @@ class Parser
 {
 public:
     Parser(const std::vector<Token> &tokens, bool allowX,
-           const std::map<std::string, double> *vars = nullptr, bool allowV = false)
-        : tokens_(tokens), allowX_(allowX), vars_(vars), allowV_(allowV) {}
+           const std::map<std::string, double> *vars = nullptr, bool allowV = false,
+           const std::map<std::string, std::complex<double>> *cvars = nullptr)
+        : tokens_(tokens), allowX_(allowX), vars_(vars), allowV_(allowV), cvars_(cvars) {}
 
     std::unique_ptr<Node> parse(std::string &error)
     {
@@ -267,6 +273,7 @@ private:
     bool allowX_;
     bool allowV_ = false;
     const std::map<std::string, double> *vars_;
+    const std::map<std::string, std::complex<double>> *cvars_ = nullptr;
 
     const Token &peek(size_t ahead = 0) const
     {
@@ -491,6 +498,15 @@ private:
                 return n;
             }
 
+            // Imaginary unit: bound in console-mode expressions only
+            // (plots stay strictly real, 'i' remains unknown there).
+            if (t.text == "i" && !allowX_)
+            {
+                auto n = make(Node::Num);
+                n->imag = 1.0;
+                return n;
+            }
+
             // Constant
             auto it = constants().find(t.text);
             if (it != constants().end())
@@ -498,6 +514,19 @@ private:
                 auto n = make(Node::Num);
                 n->num = it->second;
                 return n;
+            }
+
+            // Complex-valued user variable (baked with its imaginary part).
+            if (cvars_)
+            {
+                auto cit = cvars_->find(t.text);
+                if (cit != cvars_->end())
+                {
+                    auto n = make(Node::Num);
+                    n->num = cit->second.real();
+                    n->imag = cit->second.imag();
+                    return n;
+                }
             }
 
             // User-defined variable (value baked in at compile time).
@@ -539,6 +568,11 @@ double evalNode(const Node &n, double x, double y, double v, bool &ok)
     switch (n.kind)
     {
     case Node::Num:
+        if (n.imag != 0.0)
+        {
+            ok = false; // complex value in a real-domain evaluation
+            return std::numeric_limits<double>::quiet_NaN();
+        }
         return n.num;
     case Node::Var:
         return x;
@@ -1050,19 +1084,240 @@ bool Expression::compile(const std::string &source, bool allowX,
 bool Expression::compile(const std::string &source, bool allowX, bool allowV,
                          const std::map<std::string, double> *vars, std::string &error)
 {
+    return compile(source, allowX, allowV, vars, nullptr, error);
+}
+
+bool Expression::compile(const std::string &source, bool allowX, bool allowV,
+                         const std::map<std::string, double> *vars,
+                         const std::map<std::string, std::complex<double>> *cvars,
+                         std::string &error)
+{
     clear();
 
     std::vector<Token> tokens = tokenize(source, error);
     if (tokens.empty())
         return false;
 
-    Parser parser(tokens, allowX, vars, allowV);
+    Parser parser(tokens, allowX, vars, allowV, cvars);
     root_ = parser.parse(error);
     if (!root_)
         return false;
 
     source_ = source;
     return true;
+}
+
+//*
+//* Complex-domain evaluator: 'i' and complex variables (console one-shots).
+//*
+
+namespace
+{
+
+bool treeHasComplex(const Node &n)
+{
+    if (n.kind == Node::Num && n.imag != 0.0)
+        return true;
+    if (n.lhs && treeHasComplex(*n.lhs))
+        return true;
+    if (n.rhs && treeHasComplex(*n.rhs))
+        return true;
+    for (const auto &a : n.args)
+        if (treeHasComplex(*a))
+            return true;
+    return false;
+}
+
+using CNumber = std::complex<double>;
+
+const CNumber &cNaN()
+{
+    static const CNumber v{std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::quiet_NaN()};
+    return v;
+}
+
+// Signed zero (-0.0 imaginary parts from unary minus / real products)
+// would select the wrong branch cut for sqrt/log: normalize to +0.
+CNumber norm0(const CNumber &z)
+{
+    return CNumber(z.real(), z.imag() == 0.0 ? 0.0 : z.imag());
+}
+
+bool cNeedsReal(const CNumber &z, const char *what, std::string &err)
+{
+    if (z.imag() != 0.0)
+    {
+        err = std::string(what) + " is not defined for complex values";
+        return false;
+    }
+    return true;
+}
+
+CNumber evalComplex(const Node &n, std::string &err)
+{
+    if (!err.empty())
+        return cNaN();
+
+    switch (n.kind)
+    {
+    case Node::Num:
+        return norm0(CNumber(n.num, n.imag));
+    case Node::Var:
+    case Node::VarY:
+    case Node::VarV:
+        err = "x, y and v are not available in complex expressions";
+        return cNaN();
+    case Node::Add:
+        return norm0(evalComplex(*n.lhs, err) + evalComplex(*n.rhs, err));
+    case Node::Sub:
+        return norm0(evalComplex(*n.lhs, err) - evalComplex(*n.rhs, err));
+    case Node::Mul:
+        return norm0(evalComplex(*n.lhs, err) * evalComplex(*n.rhs, err));
+    case Node::Div:
+        return norm0(evalComplex(*n.lhs, err) / evalComplex(*n.rhs, err));
+    case Node::Pow:
+        return norm0(std::pow(evalComplex(*n.lhs, err), evalComplex(*n.rhs, err)));
+    case Node::Mod:
+    {
+        CNumber a = evalComplex(*n.lhs, err);
+        CNumber b = evalComplex(*n.rhs, err);
+        if (!err.empty())
+            return cNaN();
+        if (!cNeedsReal(a, "'%'", err) || !cNeedsReal(b, "'%'", err))
+            return cNaN();
+        return CNumber(std::fmod(a.real(), b.real()), 0.0);
+    }
+    case Node::Neg:
+        return norm0(-evalComplex(*n.lhs, err));
+    case Node::Call:
+    {
+        if (isVariadic(n.name))
+        {
+            std::vector<CNumber> a;
+            a.reserve(n.args.size());
+            for (const auto &argp : n.args)
+                a.push_back(evalComplex(*argp, err));
+            if (!err.empty())
+                return cNaN();
+            if (n.name == "pow")
+                return std::pow(a[0], a[1]);
+            if (n.name == "atan2")
+            {
+                if (!cNeedsReal(a[0], "atan2()", err) || !cNeedsReal(a[1], "atan2()", err))
+                    return cNaN();
+                return CNumber(std::atan2(a[0].real(), a[1].real()), 0.0);
+            }
+            // min/max: order only defined for real values.
+            for (const CNumber &z : a)
+                if (!cNeedsReal(z, "min()/max()", err))
+                    return cNaN();
+            double acc = a[0].real();
+            for (size_t i = 1; i < a.size(); ++i)
+                acc = (n.name == "min") ? std::min(acc, a[i].real()) : std::max(acc, a[i].real());
+            return CNumber(acc, 0.0);
+        }
+
+        CNumber z = evalComplex(*n.args[0], err);
+        if (!err.empty())
+            return cNaN();
+
+        if (n.name == "sqrt")
+            return std::sqrt(z);
+        if (n.name == "exp")
+            return std::exp(z);
+        if (n.name == "ln" || n.name == "log")
+            return std::log(z);
+        if (n.name == "log10")
+            return std::log(z) / std::log(10.0);
+        if (n.name == "log2")
+            return std::log(z) / std::log(2.0);
+        if (n.name == "log1p")
+            return std::log(CNumber(1.0, 0.0) + z);
+        if (n.name == "cbrt")
+            return std::pow(z, CNumber(1.0 / 3.0, 0.0));
+        if (n.name == "sin")
+            return std::sin(z);
+        if (n.name == "cos")
+            return std::cos(z);
+        if (n.name == "tan")
+            return std::tan(z);
+        if (n.name == "asin")
+            return std::asin(z);
+        if (n.name == "acos")
+            return std::acos(z);
+        if (n.name == "atan")
+            return std::atan(z);
+        if (n.name == "sinh")
+            return std::sinh(z);
+        if (n.name == "cosh")
+            return std::cosh(z);
+        if (n.name == "tanh")
+            return std::tanh(z);
+        if (n.name == "asinh")
+            return std::asinh(z);
+        if (n.name == "acosh")
+            return std::acosh(z);
+        if (n.name == "atanh")
+            return std::atanh(z);
+        if (n.name == "sec")
+            return CNumber(1.0, 0.0) / std::cos(z);
+        if (n.name == "csc")
+            return CNumber(1.0, 0.0) / std::sin(z);
+        if (n.name == "cot")
+            return CNumber(1.0, 0.0) / std::tan(z);
+        if (n.name == "abs")
+            return CNumber(std::abs(z), 0.0); // modulus
+        if (n.name == "arg")
+            return CNumber(std::arg(z), 0.0);
+        if (n.name == "re")
+            return CNumber(z.real(), 0.0);
+        if (n.name == "im")
+            return CNumber(z.imag(), 0.0);
+        if (n.name == "conj")
+            return std::conj(z);
+        if (n.name == "floor" || n.name == "ceil" || n.name == "round" || n.name == "sign")
+        {
+            if (!cNeedsReal(z, n.name.c_str(), err))
+                return cNaN();
+            const double r = z.real();
+            double out = n.name == "floor" ? std::floor(r)
+                     : n.name == "ceil"   ? std::ceil(r)
+                     : n.name == "round"  ? std::round(r)
+                                          : ((r > 0) - (r < 0));
+            return CNumber(out, 0.0);
+        }
+        err = "function '" + n.name + "' is not available for complex numbers";
+        return cNaN();
+    }
+    }
+    err = "cannot evaluate this expression in the complex domain";
+    return cNaN();
+}
+
+} // anonymous namespace
+
+bool Expression::usesComplexValues() const
+{
+    return root_ && treeHasComplex(*root_);
+}
+
+std::pair<double, double> Expression::evaluateComplexValue(std::string &error) const
+{
+    error.clear();
+    if (!root_)
+    {
+        error = "no compiled expression";
+        return {0.0, 0.0};
+    }
+    CNumber z = evalComplex(*root_, error);
+    if (!error.empty())
+        return {0.0, 0.0};
+    // Snap representation noise (i^2 -> -1 + 1.2e-16i) back to exact zeros.
+    const double scale = std::max(1.0, std::max(std::fabs(z.real()), std::fabs(z.imag())));
+    const double re = std::fabs(z.real()) <= 1e-9 * scale ? 0.0 : z.real();
+    const double im = std::fabs(z.imag()) <= 1e-9 * scale ? 0.0 : z.imag();
+    return {re, im};
 }
 
 double Expression::evaluate(double x, bool &ok) const
@@ -1142,6 +1397,21 @@ Value evaluateExpression(const std::string &source, const std::map<std::string, 
         return result;
     }
 
+    if (expr.usesComplexValues())
+    {
+        std::string cerr;
+        const auto z = expr.evaluateComplexValue(cerr);
+        if (!cerr.empty())
+        {
+            result.error = cerr;
+            return result;
+        }
+        result.ok = true;
+        result.number = z.first;
+        result.imag = z.second;
+        return result;
+    }
+
     bool ok = false;
     double v = expr.evaluate(0.0, ok);
     if (!ok)
@@ -1149,9 +1419,115 @@ Value evaluateExpression(const std::string &source, const std::map<std::string, 
         result.error = "Evaluation error";
         return result;
     }
+    if (std::isnan(v))
+    {
+        // Hidden complex roots: sqrt(-4) -> 2i even without an explicit 'i'.
+        std::string cerr;
+        const auto z = expr.evaluateComplexValue(cerr);
+        if (cerr.empty() && !std::isnan(z.second) && z.second != 0.0)
+        {
+            result.ok = true;
+            result.number = z.first;
+            result.imag = z.second;
+            return result;
+        }
+    }
     result.ok = true;
     result.number = v;
     return result;
+}
+
+Value evaluateExpression(const std::string &source,
+                         const std::map<std::string, std::complex<double>> &cvars)
+{
+    Value result;
+    if (source.empty())
+    {
+        result.error = "Empty expression";
+        return result;
+    }
+
+    std::string error;
+    Expression expr;
+    static const std::map<std::string, double> noRealVars;
+    if (!expr.compile(source, false, false, &noRealVars, &cvars, error))
+    {
+        result.error = error;
+        return result;
+    }
+
+    if (!expr.usesComplexValues())
+    {
+        // All baked values are real: keep IEEE real semantics (1/0 = inf).
+        bool ok = false;
+        double v = expr.evaluate(0.0, ok);
+        if (!ok)
+        {
+            result.error = "Evaluation error";
+            return result;
+        }
+        if (std::isnan(v))
+        {
+            std::string cerr;
+            const auto z = expr.evaluateComplexValue(cerr);
+            if (cerr.empty() && !std::isnan(z.second) && z.second != 0.0)
+            {
+                result.ok = true;
+                result.number = z.first;
+                result.imag = z.second;
+                return result;
+            }
+        }
+        result.ok = true;
+        result.number = v;
+        return result;
+    }
+
+    std::string cerr;
+    const auto z = expr.evaluateComplexValue(cerr);
+    if (!cerr.empty())
+    {
+        result.error = cerr;
+        return result;
+    }
+    result.ok = true;
+    result.number = z.first;
+    result.imag = z.second;
+    return result;
+}
+
+std::string formatComplex(double re, double im)
+{
+    // Treat tiny parts as exact zeros so results print cleanly.
+    const double scale = std::max(1.0, std::max(std::fabs(re), std::fabs(im)));
+    if (std::fabs(im) <= 1e-9 * scale)
+        im = 0.0;
+    if (std::fabs(re) <= 1e-12 && im != 0.0)
+        re = 0.0;
+
+    if (im == 0.0)
+        return formatNumber(re);
+
+    std::string out;
+    if (re != 0.0)
+    {
+        out += formatNumber(re);
+        out += im < 0.0 ? " - " : " + ";
+        im = std::fabs(im);
+        if (im != 1.0)
+            out += formatNumber(im);
+    }
+    else
+    {
+        if (im == 1.0)
+            out += "";
+        else if (im == -1.0)
+            out += "-";
+        else
+            out += formatNumber(im);
+    }
+    out += "i";
+    return out;
 }
 
 } // namespace math

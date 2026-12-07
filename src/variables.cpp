@@ -48,7 +48,7 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
         std::string label = name + " = " +
                             (entry.kind == VarStore::Kind::Matrix
                                  ? math::formatMatrix(entry.matrix)
-                                 : math::formatNumber(entry.value));
+                                 : math::formatComplex(entry.cvalue.real(), entry.cvalue.imag()));
         if (store.isGenerated(name))
             label += "  (auto)";
 
@@ -66,7 +66,7 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
             {
                 editIsMatrix_ = false;
                 snprintf(editBuf_, sizeof(editBuf_), "%s",
-                         math::formatNumber(entry.value).c_str());
+                         math::formatComplex(entry.cvalue.real(), entry.cvalue.imag()).c_str());
             }
             ImGui::OpenPopup("EditVar");
         }
@@ -138,15 +138,17 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
             }
             else
             {
-                double oldVal = 0.0;
+                std::complex<double> oldVal{0.0, 0.0};
                 store.get(editName_, oldVal);
-                // The edit field may hold an expression referencing other vars.
-                math::Value v = math::evaluateExpression(editBuf_, store.values());
+                // The edit field may hold an expression referencing other vars
+                // (including i and complex values).
+                math::Value v = math::evaluateExpression(editBuf_, store.complexes());
                 if (v.ok)
                 {
-                    store.set(editName_, v.number, generated);
-                    logger.log(editName_ + ": " + math::formatNumber(oldVal) + " -> " +
-                                   math::formatNumber(v.number) + " \n",
+                    store.set(editName_, std::complex<double>(v.number, v.imag), generated);
+                    logger.log(editName_ + ": " +
+                                   math::formatComplex(oldVal.real(), oldVal.imag()) + " -> " +
+                                   math::formatComplex(v.number, v.imag) + " \n",
                                colEdit);
                     ImGui::CloseCurrentPopup();
                 }

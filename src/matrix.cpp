@@ -1,7 +1,9 @@
 #include "matrix.h"
 #include "expression.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 
@@ -292,6 +294,140 @@ bool matDet(const Matrix &a, double &out, std::string &error)
     return true;
 }
 
+double matNorm(const Matrix &a)
+{
+    double sum = 0.0;
+    for (double v : a.d)
+        sum += v * v;
+    return std::sqrt(sum);
+}
+
+bool matCross(const Matrix &a, const Matrix &b, Matrix &out, std::string &error)
+{
+    if (!a.isVector() || !b.isVector() || a.d.size() != 3 || b.d.size() != 3)
+    {
+        error = "cross() needs two 3-element vectors like [1, 0, 0]";
+        return false;
+    }
+    out.rows = 1;
+    out.cols = 3;
+    out.d = {
+        a.d[1] * b.d[2] - a.d[2] * b.d[1],
+        a.d[2] * b.d[0] - a.d[0] * b.d[2],
+        a.d[0] * b.d[1] - a.d[1] * b.d[0],
+    };
+    return true;
+}
+
+Matrix matEye(int n)
+{
+    Matrix m;
+    if (n < 1)
+        n = 1;
+    m.rows = n;
+    m.cols = n;
+    m.d.assign(size_t(n) * size_t(n), 0.0);
+    for (int i = 0; i < n; ++i)
+        m.at(i, i) = 1.0;
+    return m;
+}
+
+// Shared Gauss-Jordan core: builds the augmented system [a | rhs] with
+// rhsCols columns and reduces a to the identity. rhs receives the solution
+// block. Used by matInv (rhs = identity) and matSolve (rhs = b column).
+static bool gaussReduce(Matrix &a, std::vector<double> &rhsFlat, int rhsCols,
+                        std::string &error)
+{
+    const int n = a.rows;
+    const double eps = 1e-12;
+    for (int col = 0; col < n; ++col)
+    {
+        // Partial pivoting: biggest |value| in this column.
+        int piv = col;
+        for (int r = col + 1; r < n; ++r)
+            if (std::fabs(a.at(r, col)) > std::fabs(a.at(piv, col)))
+                piv = r;
+        if (std::fabs(a.at(piv, col)) < eps)
+        {
+            error = "matrix is singular (no inverse / unique solution)";
+            return false;
+        }
+        if (piv != col)
+        {
+            for (int c = 0; c < a.cols; ++c)
+                std::swap(a.at(col, c), a.at(piv, c));
+            for (int k = 0; k < rhsCols; ++k)
+                std::swap(rhsFlat[size_t(col) * rhsCols + size_t(k)],
+                          rhsFlat[size_t(piv) * rhsCols + size_t(k)]);
+        }
+        const double diag = a.at(col, col);
+        for (int c = 0; c < a.cols; ++c)
+            a.at(col, c) /= diag;
+        for (int k = 0; k < rhsCols; ++k)
+            rhsFlat[size_t(col) * rhsCols + size_t(k)] /= diag;
+
+        for (int r = 0; r < n; ++r)
+        {
+            if (r == col)
+                continue;
+            const double factor = a.at(r, col);
+            if (factor == 0.0)
+                continue;
+            for (int c = 0; c < a.cols; ++c)
+                a.at(r, c) -= factor * a.at(col, c);
+            for (int k = 0; k < rhsCols; ++k)
+                rhsFlat[size_t(r) * rhsCols + size_t(k)] -=
+                    factor * rhsFlat[size_t(col) * rhsCols + size_t(k)];
+        }
+    }
+    return true;
+}
+
+bool matInv(const Matrix &a, Matrix &out, std::string &error)
+{
+    if (!a.isSquare())
+    {
+        error = "inv() needs a square matrix";
+        return false;
+    }
+    if (a.rows > 16)
+    {
+        error = "inv() supports matrices up to 16x16";
+        return false;
+    }
+    Matrix work = a;
+    Matrix identity = matEye(a.rows);
+    std::vector<double> rhs = identity.d; // rows x cols == n x n
+    if (!gaussReduce(work, rhs, a.cols, error))
+        return false;
+    out.rows = a.rows;
+    out.cols = a.cols;
+    out.d = std::move(rhs);
+    return true;
+}
+
+bool matSolve(const Matrix &a, const Matrix &b, Matrix &out, std::string &error)
+{
+    if (!a.isSquare())
+    {
+        error = "solve() needs a square coefficient matrix";
+        return false;
+    }
+    if (!b.isVector() || b.d.size() != size_t(a.rows))
+    {
+        error = "solve() needs a vector with " + std::to_string(a.rows) + " elements";
+        return false;
+    }
+    Matrix work = a;
+    std::vector<double> rhs(b.d); // treated as one column
+    if (!gaussReduce(work, rhs, 1, error))
+        return false;
+    out.rows = b.rows; // keep the caller's vector orientation (flat -> 1xN)
+    out.cols = b.cols;
+    out.d = std::move(rhs);
+    return true;
+}
+
 //
 //* Mixed scalar/matrix expression layer
 //
@@ -458,6 +594,125 @@ struct Parser
 
     bool fail(const std::string &msg) { tz.error = msg; return false; }
 
+    // Matrix/vector function dispatch.
+    bool call(const std::string &name, std::vector<Val> &args, Val &out)
+    {
+        auto needMatrix = [&](size_t i) -> bool {
+            if (i >= args.size() || !args[i].isMatrix)
+            {
+                tz.error = name + "() argument " + std::to_string(i + 1) +
+                           " must be a vector/matrix";
+                return false;
+            }
+            return true;
+        };
+        auto needScalar = [&](size_t i) -> bool {
+            if (i >= args.size() || args[i].isMatrix)
+            {
+                tz.error = name + "() argument " + std::to_string(i + 1) + " must be a number";
+                return false;
+            }
+            return true;
+        };
+
+        if (name == "det")
+        {
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            double d = std::numeric_limits<double>::quiet_NaN();
+            if (!matDet(args[0].m, d, tz.error))
+                return false;
+            out.isMatrix = false;
+            out.number = d;
+            return true;
+        }
+        if (name == "tr")
+        {
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            matTranspose(args[0].m, out.m);
+            out.isMatrix = true;
+            return true;
+        }
+        if (name == "norm")
+        {
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            out.isMatrix = false;
+            out.number = matNorm(args[0].m);
+            return true;
+        }
+        if (name == "dot")
+        {
+            if (args.size() != 2 || !needMatrix(0) || !needMatrix(1))
+                return false;
+            double d = std::numeric_limits<double>::quiet_NaN();
+            if (!matDot(args[0].m, args[1].m, d, tz.error))
+                return false;
+            out.isMatrix = false;
+            out.number = d;
+            return true;
+        }
+        if (name == "cross")
+        {
+            if (args.size() != 2 || !needMatrix(0) || !needMatrix(1))
+                return false;
+            if (!matCross(args[0].m, args[1].m, out.m, tz.error))
+                return false;
+            out.isMatrix = true;
+            return true;
+        }
+        if (name == "inv")
+        {
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            if (!matInv(args[0].m, out.m, tz.error))
+                return false;
+            out.isMatrix = true;
+            return true;
+        }
+        if (name == "eye")
+        {
+            if (args.size() != 1 || !needScalar(0))
+                return false;
+            out.m = matEye(static_cast<int>(args[0].number));
+            out.isMatrix = true;
+            return true;
+        }
+        if (name == "solve")
+        {
+            if (args.size() != 2 || !needMatrix(0) || !needMatrix(1))
+                return false;
+            if (!matSolve(args[0].m, args[1].m, out.m, tz.error))
+                return false;
+            out.isMatrix = true;
+            return true;
+        }
+        if (name == "element")
+        {
+            if (args.size() != 3 || !needScalar(0) || !needScalar(1) || !needMatrix(2))
+            {
+                tz.error = "element(row, col, m) needs two numbers and a matrix (rows/cols are 1-based)";
+                return false;
+            }
+            const Matrix &m = args[2].m;
+            const int r = static_cast<int>(args[0].number);
+            const int c = static_cast<int>(args[1].number);
+            if (r < 1 || r > m.rows || c < 1 || c > m.cols)
+            {
+                tz.error = "element(" + std::to_string(r) + ", " + std::to_string(c) +
+                           ") is outside this " + std::to_string(m.rows) + "x" +
+                           std::to_string(m.cols) + " matrix";
+                return false;
+            }
+            out.isMatrix = false;
+            out.number = m.at(r - 1, c - 1);
+            return true;
+        }
+        return fail("unknown function '" + name +
+                    "' (have: det, tr, norm, dot, cross, inv, eye, solve, element)");
+    }
+
     bool atom(Val &out)
     {
         const Token &t = peek();
@@ -494,56 +749,28 @@ struct Parser
                 return false;
             if (peek().kind == Token::LParen)
             {
-                // Function call: det(expr), tr(expr), dot(expr, expr).
+                // Function call: comma-separated args, dispatched by name.
                 if (!advance())
                     return false;
-                Val a;
-                if (!expr(a))
+                std::vector<Val> args;
+                Val first;
+                if (!expr(first))
                     return false;
-                if (name == "det" || name == "tr")
+                args.push_back(std::move(first));
+                while (peek().kind == Token::Comma)
                 {
-                    if (peek().kind != Token::RParen)
-                        return fail("expected ')' after det()/tr() argument");
                     if (!advance())
                         return false;
-                    if (!a.isMatrix)
-                        return fail(name + "() needs a matrix, not a scalar");
-                    if (name == "tr")
-                    {
-                        matTranspose(a.m, out.m);
-                        out.isMatrix = true;
-                        return true;
-                    }
-                    double d = std::numeric_limits<double>::quiet_NaN();
-                    if (!matDet(a.m, d, tz.error))
+                    Val arg;
+                    if (!expr(arg))
                         return false;
-                    out.isMatrix = false;
-                    out.number = d;
-                    return true;
+                    args.push_back(std::move(arg));
                 }
-                if (name == "dot")
-                {
-                    if (peek().kind != Token::Comma)
-                        return fail("dot() needs two arguments: dot(a, b)");
-                    if (!advance())
-                        return false;
-                    Val b;
-                    if (!expr(b))
-                        return false;
-                    if (peek().kind != Token::RParen)
-                        return fail("expected ')' after dot() arguments");
-                    if (!advance())
-                        return false;
-                    if (!a.isMatrix || !b.isMatrix)
-                        return fail("dot() needs vectors, not scalars");
-                    double d = std::numeric_limits<double>::quiet_NaN();
-                    if (!matDot(a.m, b.m, d, tz.error))
-                        return false;
-                    out.isMatrix = false;
-                    out.number = d;
-                    return true;
-                }
-                return fail("unknown function '" + name + "' (have: det, dot, tr)");
+                if (peek().kind != Token::RParen)
+                    return fail("expected ')' to close " + name + "()");
+                if (!advance())
+                    return false;
+                return call(name, args, out);
             }
             auto it = mats.find(name);
             if (it != mats.end())
