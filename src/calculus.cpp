@@ -1,0 +1,203 @@
+#include "calculus.h"
+
+#include <cmath>
+#include <limits>
+
+namespace calc
+{
+
+namespace
+{
+
+bool finitePair(double a, double b)
+{
+    return std::isfinite(a) && std::isfinite(b);
+}
+
+} // anonymous namespace
+
+Result findRoot(const std::function<double(double)> &f, double a, double b,
+                double tol, int maxIter)
+{
+    Result r;
+    if (!(a < b))
+    {
+        r.error = "interval needs a < b";
+        return r;
+    }
+
+    double fa = f(a);
+    double fb = f(b);
+    if (!finitePair(fa, fb))
+    {
+        r.error = "function is not finite at the interval ends";
+        return r;
+    }
+    if (fa == 0.0)
+    {
+        r.ok = true;
+        r.value = a;
+        return r;
+    }
+    if (fb == 0.0)
+    {
+        r.ok = true;
+        r.value = b;
+        return r;
+    }
+    if ((fa > 0.0) == (fb > 0.0))
+    {
+        r.error = "no sign change on the interval (try different bounds)";
+        return r;
+    }
+
+    for (int i = 0; i < maxIter; ++i)
+    {
+        double mid = a + (b - a) / 2.0;
+        if (!(a < mid && mid < b))
+        {
+            r.ok = true;
+            r.value = mid;
+            return r;
+        }
+        double fm = f(mid);
+        if (!std::isfinite(fm))
+        {
+            r.error = "function is not finite inside the interval";
+            return r;
+        }
+        if (fm == 0.0 || (b - a) / 2.0 < tol)
+        {
+            r.ok = true;
+            r.value = mid;
+            return r;
+        }
+        if ((fm > 0.0) == (fa > 0.0))
+        {
+            a = mid;
+            fa = fm;
+        }
+        else
+        {
+            b = mid;
+            fb = fm;
+        }
+    }
+
+    r.ok = true; // still converging: best midpoint is fine at tol default
+    r.value = a + (b - a) / 2.0;
+    return r;
+}
+
+Result integrate(const std::function<double(double)> &f, double a, double b, int n)
+{
+    Result r;
+    if (a == b)
+    {
+        r.ok = true;
+        r.value = 0.0;
+        return r;
+    }
+    if (n < 2)
+        n = 2;
+    if (n % 2 != 0)
+        ++n;
+
+    double h = (b - a) / n;
+    double sum = f(a) + f(b);
+    if (!std::isfinite(sum))
+    {
+        r.error = "function is not finite at the interval ends";
+        return r;
+    }
+    for (int i = 1; i < n; ++i)
+    {
+        double v = f(a + i * h);
+        if (!std::isfinite(v))
+        {
+            r.error = "function is not finite inside the interval";
+            return r;
+        }
+        sum += v * ((i % 2 == 0) ? 2.0 : 4.0);
+    }
+    r.ok = true;
+    r.value = sum * h / 3.0;
+    return r;
+}
+
+Result derivative(const std::function<double(double)> &f, double x)
+{
+    Result r;
+    // Start from a near-optimal central-difference step, then Richardson.
+    double h = std::cbrt(std::numeric_limits<double>::epsilon()) *
+               (std::fabs(x) > 1.0 ? std::fabs(x) : 1.0);
+
+    double d1 = (f(x + h) - f(x - h)) / (2.0 * h);
+    h *= 0.5;
+    double d2 = (f(x + h) - f(x - h)) / (2.0 * h);
+    double best = (4.0 * d2 - d1) / 3.0;
+
+    if (!std::isfinite(best))
+    {
+        r.error = "derivative is not finite at that point";
+        return r;
+    }
+    r.ok = true;
+    r.value = best;
+    return r;
+}
+
+OdeResult solveOde(const std::function<double(double, double)> &f,
+                   double x0, double y0, double x1, double h)
+{
+    OdeResult r;
+    if (!(h > 0.0))
+    {
+        r.error = "step size must be positive";
+        return r;
+    }
+    if (!finitePair(x0, y0) || !std::isfinite(x1))
+    {
+        r.error = "x0, y0 and x1 must be finite";
+        return r;
+    }
+
+    // Snap h so the trajectory lands exactly on x1.
+    int steps = static_cast<int>(std::ceil(std::fabs(x1 - x0) / h));
+    if (steps < 1)
+        steps = 1;
+    double hs = (x1 - x0) / steps;
+    if (hs < 0.0 && (x1 - x0) < 0.0)
+        hs = std::fabs(hs);
+    hs = (x1 - x0) / steps; // signed step, integrates backwards too
+
+    double x = x0;
+    double y = y0;
+    r.points.emplace_back(x, y);
+    for (int i = 0; i < steps; ++i)
+    {
+        double k1 = f(x, y);
+        double k2 = f(x + hs / 2.0, y + hs * k1 / 2.0);
+        double k3 = f(x + hs / 2.0, y + hs * k2 / 2.0);
+        double k4 = f(x + hs, y + hs * k3);
+        if (!finitePair(k1, k2) || !finitePair(k3, k4))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+        y += hs * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0;
+        x += hs;
+        if (!std::isfinite(y))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+        r.points.emplace_back(x, y);
+    }
+    r.ok = true;
+    return r;
+}
+
+} // namespace calc

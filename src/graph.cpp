@@ -20,6 +20,7 @@ bool Graph::compileNow()
 bool Graph::setExpression(const std::string &expr, std::string &error)
 {
     exprText_ = expr;
+    series_.clear(); // a fresh function drops the old :ode overlay
     inputDirty_ = true;
     if (!compileNow())
     {
@@ -273,6 +274,29 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
             }
             if (drawing)
                 dl->PathStroke(curveCol, ImDrawFlags_None, 1.5f);
+        }
+
+        // Overlay: computed point series (:ode solutions), orange.
+        if (!series_.empty())
+        {
+            const ImColor seriesCol(1.00f, 0.60f, 0.20f, 1.00f);
+            bool drawing = false;
+            for (const auto &pt : series_)
+            {
+                if (!std::isfinite(pt.first) || !std::isfinite(pt.second))
+                {
+                    if (drawing)
+                    {
+                        dl->PathStroke(seriesCol, ImDrawFlags_None, 2.0f);
+                        drawing = false;
+                    }
+                    continue;
+                }
+                dl->PathLineTo(ImVec2(toScreenX(pt.first), toScreenY(pt.second)));
+                drawing = true;
+            }
+            if (drawing)
+                dl->PathStroke(seriesCol, ImDrawFlags_None, 2.0f);
         }
 
         dl->PopClipRect();

@@ -1,8 +1,11 @@
 #include "console.h"
+#include "calculus.h"
 #include "expression.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <sstream>
 
@@ -36,7 +39,41 @@ bool isName(const std::string &s)
 // Names owned by the engine: assigning to them would only shadow confusingly.
 bool isReservedName(const std::string &s)
 {
-    return s == "x" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "x" || s == "y" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+}
+
+// Split "<expr> a b c": takes exactly 'count' whitespace-separated numbers
+// from the end; whatever is left (kept verbatim, spaces rejoined) is the
+// expression. Fails if any of the trailing tokens is not a plain number.
+bool splitTrailingNumbers(const std::string &line, size_t count,
+                          std::string &expr, std::vector<double> &nums)
+{
+    std::vector<std::string> toks;
+    std::istringstream iss(line);
+    std::string tok;
+    while (iss >> tok)
+        toks.push_back(tok);
+    if (toks.size() < count + 1)
+        return false;
+
+    nums.clear();
+    for (size_t i = toks.size() - count; i < toks.size(); ++i)
+    {
+        char *end = nullptr;
+        double v = std::strtod(toks[i].c_str(), &end);
+        if (!end || *end != '\0' || !std::isfinite(v))
+            return false;
+        nums.push_back(v);
+    }
+
+    expr.clear();
+    for (size_t i = 0; i + count < toks.size(); ++i)
+    {
+        if (!expr.empty())
+            expr += " ";
+        expr += toks[i];
+    }
+    return !expr.empty();
 }
 
 } // anonymous namespace
@@ -204,6 +241,10 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":vars            list all variables \n", colInfo);
         logger.log(out + ":forget <name>   delete a variable ('all' to clear) \n", colInfo);
         logger.log(out + ":plot <expr>     plot y = <expr> with variable x \n", colInfo);
+        logger.log(out + ":solve <f> a b   root of f(x)=0 in [a,b] \n", colInfo);
+        logger.log(out + ":int <f> a b     definite integral of f \n", colInfo);
+        logger.log(out + ":diff <f> x0     derivative of f at x0 \n", colInfo);
+        logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
     }
@@ -285,6 +326,124 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         showGraph = true;
         out += "Plotting y = " + expr + " \n";
         logger.log(out, colInfo);
+        return;
+    }
+
+    // Analysis commands: root, integral, derivative, ODE.
+    if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode")
+    {
+        size_t need = (cmd == ":diff") ? 1 : (cmd == ":ode") ? 4 : 2;
+        std::string expr;
+        std::vector<double> p;
+        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), need, expr, p))
+        {
+            if (cmd == ":solve")
+                out += "Usage: :solve <expr(x)> <a> <b>   (root of expr in [a,b]) \n";
+            else if (cmd == ":int")
+                out += "Usage: :int <expr(x)> <a> <b>   (definite integral) \n";
+            else if (cmd == ":diff")
+                out += "Usage: :diff <expr(x)> <x0>   (derivative at x0) \n";
+            else
+                out += "Usage: :ode <expr(x,y)> <x0> <y0> <x1> <h>   (y' = expr, RK4) \n";
+            logger.log(out, colError);
+            return;
+        }
+
+        math::Expression e;
+        std::string error;
+        if (!e.compile(expr, true, &vars.values(), error))
+        {
+            out += error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+
+        if (cmd == ":solve")
+        {
+            calc::Result r = calc::findRoot(
+                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1]);
+            if (r.ok)
+            {
+                vars.set("ans", r.value, true);
+                out += "root x = " + math::formatNumber(r.value) + "   (stored in ans) \n";
+                logger.log(out, colResult);
+            }
+            else
+            {
+                out += r.error + " \n";
+                logger.log(out, colError);
+            }
+            return;
+        }
+
+        if (cmd == ":int")
+        {
+            calc::Result r = calc::integrate(
+                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1]);
+            if (r.ok)
+            {
+                vars.set("ans", r.value, true);
+                out += "integral = " + math::formatNumber(r.value) + "   (stored in ans) \n";
+                logger.log(out, colResult);
+            }
+            else
+            {
+                out += r.error + " \n";
+                logger.log(out, colError);
+            }
+            return;
+        }
+
+        if (cmd == ":diff")
+        {
+            calc::Result r = calc::derivative(
+                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0]);
+            if (r.ok)
+            {
+                vars.set("ans", r.value, true);
+                out += "f'(" + math::formatNumber(p[0]) + ") = " + math::formatNumber(r.value) +
+                       "   (stored in ans) \n";
+                logger.log(out, colResult);
+            }
+            else
+            {
+                out += r.error + " \n";
+                logger.log(out, colError);
+            }
+            return;
+        }
+
+        // :ode expr x0 y0 x1 h
+        calc::OdeResult o = calc::solveOde(
+            [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); },
+            p[0], p[1], p[2], p[3]);
+        if (!o.ok)
+        {
+            out += o.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        vars.set("ans", o.points.back().second, true);
+        out += "y(" + math::formatNumber(p[2]) + ") = " +
+               math::formatNumber(o.points.back().second) + "   (stored in ans) \n";
+        logger.log(out, colResult);
+
+        // Frame the graph on the trajectory and draw it as an overlay.
+        double ylo = o.points.front().second, yhi = ylo;
+        for (const auto &pt : o.points)
+        {
+            ylo = std::min(ylo, pt.second);
+            yhi = std::max(yhi, pt.second);
+        }
+        double pad = (yhi - ylo) * 0.1 + 1e-9;
+        double xlo = std::min(p[0], p[2]), xhi = std::max(p[0], p[2]);
+        double xpad = (xhi - xlo) * 0.05 + 1e-9;
+        graph.setSeries(o.points);
+        graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
+        showGraph = true;
+        logger.log(out + "plotted " + std::to_string(o.points.size()) +
+                       " solution points (orange) \n",
+                   colInfo);
         return;
     }
 

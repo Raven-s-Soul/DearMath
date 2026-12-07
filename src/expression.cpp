@@ -20,6 +20,7 @@ struct Node
     {
         Num,
         Var,
+        VarY,
         Add,
         Sub,
         Mul,
@@ -472,6 +473,16 @@ private:
                 auto n = make(Node::Var);
                 return n;
             }
+            if (t.text == "y")
+            {
+                if (!allowX_)
+                {
+                    error = "Variable 'y' is only allowed in analysis expressions (:solve, :ode, ...)";
+                    return nullptr;
+                }
+                auto n = make(Node::VarY);
+                return n;
+            }
 
             // Constant
             auto it = constants().find(t.text);
@@ -513,7 +524,7 @@ private:
 //* Evaluator
 //*
 
-double evalNode(const Node &n, double x, bool &ok)
+double evalNode(const Node &n, double x, double y, bool &ok)
 {
     if (!ok)
         return std::numeric_limits<double>::quiet_NaN();
@@ -524,31 +535,33 @@ double evalNode(const Node &n, double x, bool &ok)
         return n.num;
     case Node::Var:
         return x;
+    case Node::VarY:
+        return y;
     case Node::Add:
-        return evalNode(*n.lhs, x, ok) + evalNode(*n.rhs, x, ok);
+        return evalNode(*n.lhs, x, y, ok) + evalNode(*n.rhs, x, y, ok);
     case Node::Sub:
-        return evalNode(*n.lhs, x, ok) - evalNode(*n.rhs, x, ok);
+        return evalNode(*n.lhs, x, y, ok) - evalNode(*n.rhs, x, y, ok);
     case Node::Mul:
-        return evalNode(*n.lhs, x, ok) * evalNode(*n.rhs, x, ok);
+        return evalNode(*n.lhs, x, y, ok) * evalNode(*n.rhs, x, y, ok);
     case Node::Div:
-        return evalNode(*n.lhs, x, ok) / evalNode(*n.rhs, x, ok);
+        return evalNode(*n.lhs, x, y, ok) / evalNode(*n.rhs, x, y, ok);
     case Node::Mod:
-        return std::fmod(evalNode(*n.lhs, x, ok), evalNode(*n.rhs, x, ok));
+        return std::fmod(evalNode(*n.lhs, x, y, ok), evalNode(*n.rhs, x, y, ok));
     case Node::Pow:
-        return std::pow(evalNode(*n.lhs, x, ok), evalNode(*n.rhs, x, ok));
+        return std::pow(evalNode(*n.lhs, x, y, ok), evalNode(*n.rhs, x, y, ok));
     case Node::Neg:
-        return -evalNode(*n.lhs, x, ok);
+        return -evalNode(*n.lhs, x, y, ok);
     case Node::Call:
     {
         const auto &unary = unaryFunctions();
         auto it = unary.find(n.name);
         if (it != unary.end())
-            return it->second(evalNode(*n.args[0], x, ok));
+            return it->second(evalNode(*n.args[0], x, y, ok));
 
         std::vector<double> a;
         a.reserve(n.args.size());
         for (const auto &argp : n.args)
-            a.push_back(evalNode(*argp, x, ok));
+            a.push_back(evalNode(*argp, x, y, ok));
         return applyVariadic(n.name, a);
     }
     }
@@ -596,10 +609,15 @@ bool Expression::compile(const std::string &source, bool allowX,
 
 double Expression::evaluate(double x, bool &ok) const
 {
+    return evaluate(x, 0.0, ok);
+}
+
+double Expression::evaluate(double x, double y, bool &ok) const
+{
     ok = root_ != nullptr;
     if (!root_)
         return std::numeric_limits<double>::quiet_NaN();
-    return evalNode(*root_, x, ok);
+    return evalNode(*root_, x, y, ok);
 }
 
 std::string formatNumber(double v)

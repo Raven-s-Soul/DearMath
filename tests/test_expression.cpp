@@ -4,6 +4,7 @@
 #include "../src/expression.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
+#include "../src/calculus.h"
 
 #include <cmath>
 #include <cstdio>
@@ -15,11 +16,11 @@ namespace
 
 int failures = 0;
 
-bool closeTo(double got, double want)
+bool closeTo(double got, double want, double rel = 1e-9)
 {
     if (got == want) // handles inf == inf
         return true;
-    return std::fabs(got - want) <= 1e-9 * std::fmax(1.0, std::fabs(want));
+    return std::fabs(got - want) <= rel * std::fmax(1.0, std::fabs(want));
 }
 
 void expectValue(const std::string &expr, double want)
@@ -248,6 +249,93 @@ int main()
             std::printf("FAIL  varstore feeds evaluator (%s)\n", v.error.c_str());
             ++failures;
         }
+    }
+
+    // Analysis layer: roots, integrals, derivatives, RK4 (and engine 'y').
+    {
+        const double PI = 3.14159265358979323846;
+
+        calc::Result r1 = calc::findRoot([](double x) { return x * x - 2.0; }, 1.0, 3.0);
+        bool rootOk = r1.ok && closeTo(r1.value, std::sqrt(2.0), 1e-9);
+        calc::Result r2 = calc::findRoot([](double x) { return std::sin(x); }, 3.0, 4.0);
+        bool rootPi = r2.ok && closeTo(r2.value, PI, 1e-9);
+        calc::Result r3 = calc::findRoot([](double x) { return x * x; }, 1.0, 3.0);
+        bool noSignErr = !r3.ok;
+        if (!rootOk || !rootPi || !noSignErr)
+        {
+            std::printf("FAIL  root finding (sqrt2=%d pi=%d signerr=%d)\n", rootOk, rootPi, noSignErr);
+            ++failures;
+        }
+        else
+            std::printf("ok  bisection root finding\n");
+
+        calc::Result i1 = calc::integrate([](double x) { return std::sin(x); }, 0.0, PI);
+        bool intSin = i1.ok && closeTo(i1.value, 2.0, 1e-6);
+        calc::Result i2 = calc::integrate([](double x) { return x * x; }, 0.0, 1.0);
+        bool intPoly = i2.ok && closeTo(i2.value, 1.0 / 3.0, 1e-8);
+        calc::Result i3 = calc::integrate([](double x) { return 1.0 / (x - 0.5); }, 0.0, 1.0);
+        bool intSingular = !i3.ok;
+        if (!intSin || !intPoly || !intSingular)
+        {
+            std::printf("FAIL  integration (sin=%d poly=%d singular_rejected=%d)\n",
+                        intSin, intPoly, intSingular);
+            ++failures;
+        }
+        else
+            std::printf("ok  simpson integration\n");
+
+        calc::Result d1 = calc::derivative([](double x) { return std::sin(x); }, 0.0);
+        bool derSin = d1.ok && closeTo(d1.value, 1.0, 1e-7);
+        calc::Result d2 = calc::derivative([](double x) { return x * x * x; }, 2.0);
+        bool derPoly = d2.ok && closeTo(d2.value, 12.0, 1e-5);
+        if (!derSin || !derPoly)
+        {
+            std::printf("FAIL  derivative (sin=%d poly=%d)\n", derSin, derPoly);
+            ++failures;
+        }
+        else
+            std::printf("ok  numerical derivative\n");
+
+        calc::OdeResult o1 = calc::solveOde(
+            [](double, double y) { return -y; }, 0.0, 1.0, 1.0, 0.1);
+        bool odeExp = o1.ok && o1.points.size() == 11 &&
+                      closeTo(o1.points.back().second, std::exp(-1.0), 1e-6);
+        calc::OdeResult o2 = calc::solveOde(
+            [](double x, double) { return x; }, 0.0, 0.0, 2.0, 0.05);
+        bool odePoly = o2.ok && closeTo(o2.points.back().second, 2.0, 1e-4);
+        calc::OdeResult o3 = calc::solveOde(
+            [](double, double y) { return y * y; }, 0.0, 1.0, 5.0, 0.1);
+        bool odeBlowup = !o3.ok;
+        if (!odeExp || !odePoly || !odeBlowup)
+        {
+            std::printf("FAIL  rk4 ode (exp=%d poly=%d blowup_rejected=%d)\n",
+                        odeExp, odePoly, odeBlowup);
+            ++failures;
+        }
+        else
+            std::printf("ok  rk4 ode solver\n");
+
+        // Engine free variable 'y' and the Expression -> calc adapter
+        // (exactly the :solve / :ode console path).
+        math::Expression e;
+        std::string cerr;
+        bool compiled = e.compile("x + 2*y", true, cerr);
+        bool eok = false;
+        double eval2 = compiled ? e.evaluate(1.0, 3.0, eok) : 0.0;
+        double eval1 = compiled ? e.evaluate(2.0, eok) : 0.0; // y defaults to 0
+        bool yVarOk = compiled && eok && eval2 == 7.0 && eval1 == 2.0;
+        math::Expression ec;
+        ec.compile("cos(x)", true, cerr);
+        calc::Result rc = calc::findRoot(
+            [&](double x) { bool ok = true; return ec.evaluate(x, ok); }, 1.0, 2.0);
+        bool engineRoot = rc.ok && closeTo(rc.value, PI / 2.0, 1e-9);
+        if (!yVarOk || !engineRoot)
+        {
+            std::printf("FAIL  engine y variable (y=%d root=%d)\n", yVarOk, engineRoot);
+            ++failures;
+        }
+        else
+            std::printf("ok  engine y + calc adapter\n");
     }
 
     // Matrix layer: literals, operators and the mixed evaluator.

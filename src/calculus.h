@@ -1,0 +1,46 @@
+#pragma once
+
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Numerical analysis layer for the console: roots, definite integrals,
+// derivatives and initial-value ODE problems. Everything takes plain
+// std::function callbacks so the compiled Expression engine can be
+// adapted at the call site (see Console::handleCommand).
+namespace calc
+{
+
+struct Result
+{
+    bool ok = false;
+    std::string error;
+    double value = 0.0;
+};
+
+// Root of f in [a, b] by bisection; a sign change is required
+// (f(a) == 0 or f(b) == 0 counts). Deterministic, ~1e-12 by default.
+Result findRoot(const std::function<double(double)> &f, double a, double b,
+                double tol = 1e-12, int maxIter = 300);
+
+// Definite integral by composite Simpson (n rounded up to even).
+Result integrate(const std::function<double(double)> &f, double a, double b,
+                 int n = 1000);
+
+// First derivative at x: central difference with one Richardson
+// extrapolation step.
+Result derivative(const std::function<double(double)> &f, double x);
+
+// Points of the solution of y' = f(x, y), y(x0) = y0, RK4 fixed step.
+// h is adjusted to land exactly on x1; points includes (x0, y0).
+struct OdeResult
+{
+    bool ok = false;
+    std::string error;
+    std::vector<std::pair<double, double>> points;
+};
+OdeResult solveOde(const std::function<double(double, double)> &f,
+                   double x0, double y0, double x1, double h);
+
+} // namespace calc

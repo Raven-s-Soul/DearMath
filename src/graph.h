@@ -31,6 +31,14 @@ public:
     // expression are re-baked automatically whenever the store changes.
     void setVarStore(VarStore *store) { vars_ = store; }
 
+    // Point series overlay (e.g. the curve computed by :ode), drawn in
+    // orange on top of the function curve. Cleared by the next :plot.
+    void setSeries(std::vector<std::pair<double, double>> points)
+    {
+        series_ = std::move(points);
+    }
+    bool hasSeries() const { return !series_.empty(); }
+
     const std::string &expressionText() const { return exprText_; }
 
 private:
@@ -49,6 +57,9 @@ private:
 
     VarStore *vars_ = nullptr;
     unsigned long long varsVersion_ = 0; // store version at last compile
+
+    // Optional polyline overlay from computed results (:ode).
+    std::vector<std::pair<double, double>> series_;
 
     // View window in graph coordinates.
     double xMin_ = -10.0, xMax_ = 10.0;

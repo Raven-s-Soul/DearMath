@@ -50,7 +50,7 @@ bool isName(const std::string &s)
 // Names the engine owns; assigning to them would only shadow confusingly.
 bool isReserved(const std::string &s)
 {
-    return s == "x" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "x" || s == "y" || s == "pi" || s == "e" || s == "tau" || s == "phi";
 }
 
 void printHelp()

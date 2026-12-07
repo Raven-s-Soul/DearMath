@@ -29,6 +29,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Variables window** — tracks every variable in one place: your assignments (`a = 1+2`, `v = [1,2,3]`, `m = [[1,2],[3,4]]`) and auto-generated ones (`ans`, tagged `(auto)`); click a row to edit scalars by expression or matrices with a cell grid, and every change is echoed to the Logs window
 
+•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivatives), `:ode -y 0 1 1 0.1` (ODE initial-value problem solved with RK4, solution curve drawn in orange on the Graph)
+
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```
     DearMathCLI "2+3*4"          # one-shot: prints 14

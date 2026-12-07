@@ -12,6 +12,8 @@ add_executable(${PROJECT_NAME}
     expression.h
     matrix.cpp
     matrix.h
+    calculus.cpp
+    calculus.h
     logger.cpp
     logger.h
     vars.h

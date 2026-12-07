@@ -20,6 +20,18 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ Unit tests for the variable store and matrix operations.
 - ✘ Vectors/matrices in the CLI (currently scalar-only there).
 
+### Analysis layer
+- ✔ Engine gains a second free variable `y` (evaluate(x, y)) for f(x, y) work.
+- ✔ `:solve <f> a b` — root of f(x)=0 in [a,b] (bisection, sign change required).
+- ✔ `:int <f> a b` — definite integral (composite Simpson).
+- ✔ `:diff <f> x0` — f'(x0) (central difference + Richardson step).
+- ✔ `:ode <f> x0 y0 x1 h` — solve y' = f(x, y) with RK4; result lands in `ans`
+  and the trajectory is drawn as an orange curve on the Graph window.
+- ✔ Unit tests for all of the above (root, integral, derivative, RK4, engine y).
+- ✘ Symbolic results (return f'(x) or ∫f as a plottable expression, not a number).
+- ✘ Second-order ODEs and ODE systems (split into y1'=y2 style first-order pairs).
+- ✘ Adaptive step size (RK45) and stiffness handling for :ode.
+
 ### Variable store daemon (separate small project, same repo or sibling)
 - ✘ Localhost-only background app: the single place variables live, so any app
   crashing never loses data and several apps share one live store.

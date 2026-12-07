@@ -45,6 +45,10 @@ public:
     // math errors like sqrt(-1) return NaN with ok=true, callers decide).
     double evaluate(double x, bool &ok) const;
 
+    // Evaluate with both free variables: 'x' and 'y' (analysis layer:
+    // :ode compiles f(x, y) and re-evaluates per RK4 stage).
+    double evaluate(double x, double y, bool &ok) const;
+
 private:
     std::unique_ptr<Node> root_;
     std::string source_;
