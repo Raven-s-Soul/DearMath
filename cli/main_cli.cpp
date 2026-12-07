@@ -36,6 +36,60 @@ namespace
 
 std::map<std::string, std::complex<double>> g_vars;
 double g_xMin = -10.0, g_xMax = 10.0;
+bool g_json = false; // --json: one JSON object per line (for scripts / AI agents)
+
+// Minimal JSON string escaping (input is echoed back verbatim otherwise).
+std::string jsonEscape(const std::string &s)
+{
+    std::string out;
+    for (char c : s)
+    {
+        switch (c)
+        {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if ((unsigned char)c < 0x20)
+            {
+                char buf[8];
+                std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                out += buf;
+            }
+            else
+                out += c;
+        }
+    }
+    return out;
+}
+
+// Finite doubles print as JSON numbers; NaN/inf become null (JSON has no
+// literals for them, and the "value" string still shows "nan"/"inf").
+std::string jsonNumber(double v)
+{
+    if (!std::isfinite(v))
+        return "null";
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.15g", v);
+    return buf;
+}
+
+void emitJson(const std::string &input, const char *kind, const math::Value &v)
+{
+    std::printf("{\"ok\":%s,\"input\":\"%s\",\"kind\":\"%s\"",
+                v.ok ? "true" : "false", jsonEscape(input).c_str(), kind);
+    if (v.ok)
+    {
+        std::printf(",\"value\":\"%s\",\"real\":%s,\"imag\":%s",
+                    math::formatComplex(v.number, v.imag).c_str(),
+                    jsonNumber(v.number).c_str(), jsonNumber(v.imag).c_str());
+    }
+    else
+        std::printf(",\"error\":\"%s\"", jsonEscape(v.error).c_str());
+    std::printf("}\n");
+}
 
 bool isName(const std::string &s)
 {
@@ -238,7 +292,14 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
     }
     if (!line.empty() && line[0] == ':')
     {
-        std::printf("-> Unknown command (try :help)\n");
+        if (g_json)
+        {
+            math::Value bad;
+            bad.error = "Unknown command (try :help)";
+            emitJson(line, "command", bad);
+        }
+        else
+            std::printf("-> Unknown command (try :help)\n");
         anyError = true;
         return true;
     }
@@ -257,20 +318,31 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
         {
             if (isReserved(name))
             {
-                std::printf("-> '%s' is reserved and cannot be assigned\n", name.c_str());
+                if (g_json)
+                {
+                    math::Value bad;
+                    bad.error = "'" + name + "' is reserved and cannot be assigned";
+                    emitJson(line, "var", bad);
+                }
+                else
+                    std::printf("-> '%s' is reserved and cannot be assigned\n", name.c_str());
                 anyError = true;
                 return true;
             }
             math::Value v = math::evaluateExpression(rhs, g_vars);
             if (!v.ok)
             {
-                std::printf("-> %s\n", v.error.c_str());
+                if (g_json) emitJson(line, "var", v);
+                else std::printf("-> %s\n", v.error.c_str());
                 anyError = true;
                 return true;
             }
             g_vars[name] = std::complex<double>(v.number, v.imag);
-            std::printf("%s = %s\n", name.c_str(),
-                        math::formatComplex(v.number, v.imag).c_str());
+            if (g_json)
+                emitJson(line, "var", v);
+            else
+                std::printf("%s = %s\n", name.c_str(),
+                            math::formatComplex(v.number, v.imag).c_str());
             return true;
         }
         // Left side not a plain name: fall through (e.g. "2 = 3" errors below).
@@ -279,9 +351,12 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
     math::Value v = math::evaluateExpression(line, g_vars);
     if (!v.ok)
     {
-        std::printf("-> %s\n", v.error.c_str());
+        if (g_json) emitJson(line, "value", v);
+        else std::printf("-> %s\n", v.error.c_str());
         anyError = true;
     }
+    else if (g_json)
+        emitJson(line, "value", v);
     else
         std::printf("= %s\n", math::formatComplex(v.number, v.imag).c_str());
     return true;
@@ -314,33 +389,54 @@ void replLoop()
 
 int main(int argc, char **argv)
 {
-    if (argc >= 2 && (std::strcmp(argv[1], "--help") == 0 || std::strcmp(argv[1], "-h") == 0))
+    // Strip flags first: --json selects machine-readable output (one JSON
+    // object per line) for scripts and AI agents.
+    std::vector<char *> args;
+    for (int i = 1; i < argc; ++i)
     {
-        std::printf("Usage: DearMathCLI [expr...] | [-] \n");
+        if (std::strcmp(argv[i], "--json") == 0)
+        {
+            g_json = true;
+            continue;
+        }
+        args.push_back(argv[i]);
+    }
+    const char *a0 = args.empty() ? nullptr : args[0];
+
+    if (a0 && (std::strcmp(a0, "--help") == 0 || std::strcmp(a0, "-h") == 0))
+    {
+        std::printf("Usage: DearMathCLI [--json] [expr...] | [-]\n"
+                    "  --json   machine-readable output: one JSON object per line\n"
+                    "           {\"ok\":bool,\"input\":..,\"kind\":\"value|var\",\"value\":\"..\",\"real\":..,\"imag\":..}\n"
+                    "           errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n");
         printHelp();
         return 0;
     }
 
-    if (argc >= 2 && std::strcmp(argv[1], "-") != 0)
+    if (a0 && std::strcmp(a0, "-") != 0)
     {
         // One-shot: join args with spaces and evaluate a single expression.
-        std::string expr = argv[1];
-        for (int i = 2; i < argc; ++i)
+        std::string expr = a0;
+        for (size_t i = 1; i < args.size(); ++i)
         {
             expr += " ";
-            expr += argv[i];
+            expr += args[i];
         }
         math::Value v = math::evaluateExpression(expr, g_vars);
+        if (g_json)
+            emitJson(expr, "value", v);
         if (!v.ok)
         {
-            std::fprintf(stderr, "%s\n", v.error.c_str());
+            if (!g_json)
+                std::fprintf(stderr, "%s\n", v.error.c_str());
             return 1;
         }
-        std::printf("%s\n", math::formatComplex(v.number, v.imag).c_str());
+        if (!g_json)
+            std::printf("%s\n", math::formatComplex(v.number, v.imag).c_str());
         return 0;
     }
 
-    if (argc >= 2) // "-" : script mode, quiet.
+    if (a0) // "-" : script mode, quiet.
     {
         bool anyError = false;
         std::string line;

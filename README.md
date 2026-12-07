@@ -44,6 +44,16 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
     and draw ASCII plots (`:plot a*sin(x)`, `:range -10 10`). Nonzero exit
     code on errors, so it composes in scripts/pipelines.
+    `--json` gives machine-readable output (one JSON object per line) for
+    scripts and AI agents — every line parses cleanly, errors included:
+    ```
+    DearMathCLI --json "(2+3*i)*(2-3*i)"
+    {"ok":true,"input":"(2+3*i)*(2-3*i)","kind":"value","value":"13","real":13,"imag":0}
+    echo "x^2 = bad" | DearMathCLI --json -
+    {"ok":false,"input":"x^2 = bad","kind":"var","error":"..."}
+    ```
+    The same engine serves the GUI, the CLI and the planned localhost daemon,
+    so a human, a shell pipeline and an AI agent all talk to one math core.
 
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 

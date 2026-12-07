@@ -43,6 +43,22 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   integrals (∫f as a plottable expression).
 - ✘ Adaptive step size (RK45) and stiffness handling for :ode.
 
+### AI-friendly interface (human + agent dual purpose)
+- ✔ DearMathCLI one-shot and script modes: an agent drives the same engine
+  as the GUI, no display needed (`DearMathCLI "expr"`, `-` reads stdin).
+- ✔ `--json` flag: one JSON object per line —
+  `{"ok":true,"input":..,"kind":"value|var","value":..,"real":..,"imag":..}` /
+  `{"ok":false,"input":..,"error":..}`; NaN/inf become null so every line is
+  `JSON.parse`-able by any language or agent runtime.
+- ✔ Determinism: same input -> same output, no hidden state; error messages
+  carry the failing position so an agent can self-correct.
+- ✔ Small single-purpose modules (expression / matrix / calculus / vars) with
+  unit tests as the executable spec — safe surface for AI-driven changes.
+- ✘ The daemon protocol below doubles as the agent-facing live API
+  (WATCH/CHANGED = push toward subscribers).
+- ✘ Machine-readable help (`:help --json` / `--commands`) to auto-generate
+  tool schemas.
+
 ### Variable store daemon (separate small project, same repo or sibling)
 - ✘ Localhost-only background app: the single place variables live, so any app
   crashing never loses data and several apps share one live store.
