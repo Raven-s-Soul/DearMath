@@ -178,17 +178,23 @@ void project::Update()
     static bool isConsoleOn = true;
     static bool isLoggerOn = true;
     static bool isAboutOn = false;
+    static bool isGraphOn = true;
 
-    MenuBar(isConsoleOn, isLoggerOn, isAboutOn);
+    MenuBar(isConsoleOn, isLoggerOn, isAboutOn, isGraphOn);
 
     if (isAboutOn)
     {
         About(isAboutOn);
     }
 
+    if (isGraphOn)
+    {
+        graph.draw(&isGraphOn);
+    }
+
     if (isConsoleOn)
     {
-        console.draw(isLoggerOn);
+        console.draw(isLoggerOn, graph, isGraphOn);
     }
 
 }

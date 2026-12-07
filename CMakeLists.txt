@@ -64,3 +64,11 @@ find_package(OpenGL REQUIRED)
 
 # !Build
 add_subdirectory(src)
+
+# !Tests (expression engine is UI-free, so it can be unit-tested headless)
+enable_testing()
+add_executable(test_expression
+    tests/test_expression.cpp
+    src/expression.cpp
+)
+add_test(NAME expression COMMAND test_expression)

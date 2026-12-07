@@ -1,0 +1,52 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include <memory>
+
+namespace math
+{
+
+// Result of evaluating a full expression (console path).
+struct Value
+{
+    bool ok = false;
+    double number = 0.0;
+    std::string error; // empty when ok
+};
+
+// AST node; defined in expression.cpp (incomplete here on purpose).
+struct Node;
+
+// A compiled expression that can be re-evaluated with different x values.
+// Used by the Graph window: compile once, sample per pixel.
+class Expression
+{
+public:
+    Expression(); // out-of-line ctor/dtor: required around unique_ptr to incomplete Node
+    ~Expression();
+
+    // Parse the expression. When allowX is false, the variable 'x' is rejected.
+    // On failure, error holds a human-readable message with position info.
+    bool compile(const std::string &source, bool allowX, std::string &error);
+
+    bool isValid() const { return root_ != nullptr; }
+    const std::string &source() const { return source_; }
+    void clear();
+
+    // Evaluate at x. ok is set to false on domain errors (not NaN-only:
+    // math errors like sqrt(-1) return NaN with ok=true, callers decide).
+    double evaluate(double x, bool &ok) const;
+
+private:
+    std::unique_ptr<Node> root_;
+    std::string source_;
+};
+
+// One-shot evaluation for the console (variable 'x' is not allowed).
+Value evaluateExpression(const std::string &source);
+
+// Compact number formatting shared by console and graph labels.
+std::string formatNumber(double v);
+
+} // namespace math

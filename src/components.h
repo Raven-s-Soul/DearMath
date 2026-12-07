@@ -33,7 +33,7 @@ void delete_file(const char *filename);
 
 std::string getCurrentDateTime();
 
-void MenuBar(bool &showConsole, bool &isLoggerOn, bool &isAboutOn);
+void MenuBar(bool &showConsole, bool &isLoggerOn, bool &isAboutOn, bool &showGraph);
 
 void About(bool &isAboutOn);
 

@@ -6,6 +6,10 @@ add_executable(${PROJECT_NAME}
     components.h
     console.cpp
     console.h
+    graph.cpp
+    graph.h
+    expression.cpp
+    expression.h
     logger.cpp
     logger.h
 )

@@ -2,16 +2,15 @@
 
 #include "imgui.h"
 #include "components.h"
+#include "graph.h"
 #include "logger.h"
 #include <string>
+#include <vector>
 
 #define ANSWERS "-> "
 #define TextSize 256
 
-// static char logs[LOG_SIZE] = "";
 static char text[TextSize] = "";
-
-// static int TextEditCallbackStub(ImGuiInputTextCallbackData *data);
 
 class Console
 {
@@ -21,7 +20,8 @@ public:
         logger = Logger();
     }
 
-    void draw(bool &isLoggerOn);
+    // graph + showGraph let console commands (:plot, :range) drive the Graph window.
+    void draw(bool &isLoggerOn, Graph &graph, bool &showGraph);
 
     Logger getLogger()
     {
@@ -33,8 +33,9 @@ public:
 private:
     Logger logger;
 
-    // ImVector<char *> History;
-    // int HistoryPos = -1; // -1: new line, 0..History.Size-1 browsing history.
+    std::vector<std::string> history;
+    int historyPos = -1; // -1: fresh line, 0..history.size()-1 browsing history.
 
-    void commandEnter();
+    void commandEnter(Graph &graph, bool &showGraph);
+    void handleCommand(const std::string &input, Graph &graph, bool &showGraph);
 };

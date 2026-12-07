@@ -30,7 +30,7 @@ public:
         // Hystory.clear();
     }
 
-    void log(std::string &message, const ImVec4 &color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
+    void log(const std::string &message, const ImVec4 &color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
     {
         // Hystory.push_back(message);
         logMessages.push_back(LogMessage(message, color));

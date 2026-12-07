@@ -7,6 +7,7 @@
 #include <chrono>
 #include <thread>
 #include "console.h"
+#include "graph.h"
 
 // Global variable to track whether rendering should occur
 #define FramesNext 10 // 1/6 s
@@ -27,6 +28,7 @@ private:
     // Example of data used in the main loop
     ImVec4 clear_color;
     Console console;
+    Graph graph;
 
 public:
     void Init(GLFWwindow *window, const char *glsl_version);
