@@ -338,6 +338,110 @@ int main()
             std::printf("ok  engine y + calc adapter\n");
     }
 
+    // Symbolic differentiation, re-parseable output, second-order ODE, 'v'.
+    {
+        struct Case
+        {
+            const char *src;
+            double at;
+            double want;
+        };
+        const Case cases[] = {
+            {"x^3 + 2*x", 2.0, 14.0},
+            {"sin(x)*x", 1.0, std::cos(1.0) + std::sin(1.0)},
+            {"exp(2*x)", 0.5, 2.0 * std::exp(1.0)},
+            {"1/x", 2.0, -0.25},
+            {"sqrt(x)", 4.0, 0.25},
+            {"x^x", 2.0, 4.0 * (std::log(2.0) + 1.0)},
+            {"ln(x)", 3.0, 1.0 / 3.0},
+            {"-x^2", 3.0, -6.0},
+            {"cos(x^2)", 1.0, -2.0 * std::sin(1.0)},
+        };
+        bool symOk = true;
+        std::string bad;
+        for (const Case &c : cases)
+        {
+            std::string err;
+            math::Expression e;
+            if (!e.compile(c.src, true, err))
+            {
+                symOk = false;
+                bad = c.src;
+                break;
+            }
+            math::Expression d = e.differentiate(err);
+            math::Expression reparsed;
+            if (!d.isValid() || !reparsed.compile(d.sourceText(), true, err))
+            {
+                symOk = false;
+                bad = c.src;
+                break;
+            }
+            bool ok = true;
+            double got = reparsed.evaluate(c.at, ok);
+            double numeric = calc::derivative(
+                                 [&](double x) { bool o = true; return e.evaluate(x, o); },
+                                 c.at)
+                                 .value;
+            if (!ok || !closeTo(got, c.want, 1e-6) || !closeTo(got, numeric, 1e-5))
+            {
+                symOk = false;
+                bad = c.src;
+                break;
+            }
+        }
+        if (symOk)
+            std::printf("ok  symbolic derivative matches numeric\n");
+        else
+        {
+            std::printf("FAIL  symbolic derivative (%s)\n", bad.c_str());
+            ++failures;
+        }
+
+        std::string serr;
+        math::Expression zz;
+        zz.compile("x - x", true, serr);
+        math::Expression dzz = zz.differentiate(serr);
+        bool zeroSimpl = dzz.isValid() && dzz.sourceText() == "0";
+        math::Expression aa;
+        aa.compile("abs(x)", true, serr);
+        std::string derr;
+        math::Expression daa = aa.differentiate(derr);
+        bool absRejected = !daa.isValid() && !derr.empty();
+        if (zeroSimpl && absRejected)
+            std::printf("ok  derivative simplification + rejection\n");
+        else
+        {
+            std::printf("FAIL  derivative simplification (zero=%d abs_rej=%d)\n",
+                        zeroSimpl, absRejected);
+            ++failures;
+        }
+
+        const double PI2 = 1.57079632679489661923;
+        double fv = 0.0;
+        calc::OdeResult o2 = calc::solveOde2(
+            [](double, double y, double) { return -y; }, 0.0, 1.0, 0.0, PI2, 0.01, fv);
+        bool ode2Ok = o2.ok && closeTo(o2.value, 0.0, 1e-6) && closeTo(fv, -1.0, 1e-6);
+
+        math::Expression ev;
+        std::string verr;
+        bool vCompiled = ev.compile("y + v", true, true, nullptr, verr);
+        bool vok = false;
+        double vGot = vCompiled ? ev.evaluate(0.0, 2.0, 5.0, vok) : 0.0;
+        bool vBound = vCompiled && vGot == 7.0;
+        math::Expression e2;
+        std::string e2err;
+        bool vRejected = !e2.compile("v*2", false, e2err); // plain console mode
+        if (ode2Ok && vBound && vRejected)
+            std::printf("ok  second-order ode + engine v binding\n");
+        else
+        {
+            std::printf("FAIL  ode2/v (ode2=%d bound=%d rejected=%d)\n",
+                        ode2Ok, vBound, vRejected);
+            ++failures;
+        }
+    }
+
     // Matrix layer: literals, operators and the mixed evaluator.
     {
         std::string err;

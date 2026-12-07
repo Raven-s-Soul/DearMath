@@ -21,6 +21,7 @@ struct Node
         Num,
         Var,
         VarY,
+        VarV,
         Add,
         Sub,
         Mul,
@@ -244,8 +245,8 @@ class Parser
 {
 public:
     Parser(const std::vector<Token> &tokens, bool allowX,
-           const std::map<std::string, double> *vars = nullptr)
-        : tokens_(tokens), allowX_(allowX), vars_(vars) {}
+           const std::map<std::string, double> *vars = nullptr, bool allowV = false)
+        : tokens_(tokens), allowX_(allowX), vars_(vars), allowV_(allowV) {}
 
     std::unique_ptr<Node> parse(std::string &error)
     {
@@ -264,6 +265,7 @@ private:
     const std::vector<Token> &tokens_;
     size_t idx_ = 0;
     bool allowX_;
+    bool allowV_ = false;
     const std::map<std::string, double> *vars_;
 
     const Token &peek(size_t ahead = 0) const
@@ -483,6 +485,11 @@ private:
                 auto n = make(Node::VarY);
                 return n;
             }
+            if (t.text == "v" && allowV_)
+            {
+                auto n = make(Node::VarV);
+                return n;
+            }
 
             // Constant
             auto it = constants().find(t.text);
@@ -524,7 +531,7 @@ private:
 //* Evaluator
 //*
 
-double evalNode(const Node &n, double x, double y, bool &ok)
+double evalNode(const Node &n, double x, double y, double v, bool &ok)
 {
     if (!ok)
         return std::numeric_limits<double>::quiet_NaN();
@@ -537,36 +544,481 @@ double evalNode(const Node &n, double x, double y, bool &ok)
         return x;
     case Node::VarY:
         return y;
+    case Node::VarV:
+        return v;
     case Node::Add:
-        return evalNode(*n.lhs, x, y, ok) + evalNode(*n.rhs, x, y, ok);
+        return evalNode(*n.lhs, x, y, v, ok) + evalNode(*n.rhs, x, y, v, ok);
     case Node::Sub:
-        return evalNode(*n.lhs, x, y, ok) - evalNode(*n.rhs, x, y, ok);
+        return evalNode(*n.lhs, x, y, v, ok) - evalNode(*n.rhs, x, y, v, ok);
     case Node::Mul:
-        return evalNode(*n.lhs, x, y, ok) * evalNode(*n.rhs, x, y, ok);
+        return evalNode(*n.lhs, x, y, v, ok) * evalNode(*n.rhs, x, y, v, ok);
     case Node::Div:
-        return evalNode(*n.lhs, x, y, ok) / evalNode(*n.rhs, x, y, ok);
+        return evalNode(*n.lhs, x, y, v, ok) / evalNode(*n.rhs, x, y, v, ok);
     case Node::Mod:
-        return std::fmod(evalNode(*n.lhs, x, y, ok), evalNode(*n.rhs, x, y, ok));
+        return std::fmod(evalNode(*n.lhs, x, y, v, ok), evalNode(*n.rhs, x, y, v, ok));
     case Node::Pow:
-        return std::pow(evalNode(*n.lhs, x, y, ok), evalNode(*n.rhs, x, y, ok));
+        return std::pow(evalNode(*n.lhs, x, y, v, ok), evalNode(*n.rhs, x, y, v, ok));
     case Node::Neg:
-        return -evalNode(*n.lhs, x, y, ok);
+        return -evalNode(*n.lhs, x, y, v, ok);
     case Node::Call:
     {
         const auto &unary = unaryFunctions();
         auto it = unary.find(n.name);
         if (it != unary.end())
-            return it->second(evalNode(*n.args[0], x, y, ok));
+            return it->second(evalNode(*n.args[0], x, y, v, ok));
 
         std::vector<double> a;
         a.reserve(n.args.size());
         for (const auto &argp : n.args)
-            a.push_back(evalNode(*argp, x, y, ok));
+            a.push_back(evalNode(*argp, x, y, v, ok));
         return applyVariadic(n.name, a);
     }
     }
     ok = false;
     return std::numeric_limits<double>::quiet_NaN();
+}
+
+//*
+//* Symbolic differentiation (d/dx) with constant folding + basic identities
+//*
+
+bool containsX(const Node *n)
+{
+    if (!n)
+        return false;
+    switch (n->kind)
+    {
+    case Node::Var:
+        return true;
+    case Node::Num:
+    case Node::VarY:
+    case Node::VarV:
+        return false;
+    case Node::Neg:
+        return containsX(n->lhs.get());
+    case Node::Add:
+    case Node::Sub:
+    case Node::Mul:
+    case Node::Div:
+    case Node::Mod:
+    case Node::Pow:
+        return containsX(n->lhs.get()) || containsX(n->rhs.get());
+    case Node::Call:
+        for (const auto &a : n->args)
+            if (containsX(a.get()))
+                return true;
+        return false;
+    }
+    return false;
+}
+
+std::unique_ptr<Node> cloneNode(const Node *n)
+{
+    auto c = std::make_unique<Node>();
+    c->kind = n->kind;
+    c->num = n->num;
+    c->name = n->name;
+    if (n->lhs)
+        c->lhs = cloneNode(n->lhs.get());
+    if (n->rhs)
+        c->rhs = cloneNode(n->rhs.get());
+    for (const auto &a : n->args)
+        c->args.push_back(cloneNode(a.get()));
+    return c;
+}
+
+bool isNumOf(const Node *n, double v)
+{
+    return n && n->kind == Node::Num && n->num == v;
+}
+
+// Build a node, folding constants and applying identity rules so the
+// differentiated tree stays readable.
+std::unique_ptr<Node> mkNum(double v)
+{
+    auto n = std::make_unique<Node>();
+    n->kind = Node::Num;
+    n->num = v;
+    return n;
+}
+
+std::unique_ptr<Node> mkCall(const std::string &name, std::unique_ptr<Node> arg)
+{
+    auto n = std::make_unique<Node>();
+    n->kind = Node::Call;
+    n->name = name;
+    n->args.push_back(std::move(arg));
+    return n;
+}
+
+std::unique_ptr<Node> mkNeg(std::unique_ptr<Node> a)
+{
+    if (a->kind == Node::Num)
+        return mkNum(-a->num);
+    if (a->kind == Node::Neg)
+        return a;
+    auto n = std::make_unique<Node>();
+    n->kind = Node::Neg;
+    n->lhs = std::move(a);
+    return n;
+}
+
+std::unique_ptr<Node> mkBin(Node::Kind k, std::unique_ptr<Node> a, std::unique_ptr<Node> b)
+{
+    const double av = a->kind == Node::Num ? a->num : 0.0;
+    const double bv = b->kind == Node::Num ? b->num : 0.0;
+    const bool an = a->kind == Node::Num;
+    const bool bn = b->kind == Node::Num;
+
+    switch (k)
+    {
+    case Node::Add:
+        if (an && bn)
+            return mkNum(av + bv);
+        if (isNumOf(a.get(), 0.0))
+            return b;
+        if (isNumOf(b.get(), 0.0))
+            return a;
+        break;
+    case Node::Sub:
+        if (an && bn)
+            return mkNum(av - bv);
+        if (isNumOf(b.get(), 0.0))
+            return a;
+        if (isNumOf(a.get(), 0.0))
+            return mkNeg(std::move(b));
+        break;
+    case Node::Mul:
+        if (an && bn)
+            return mkNum(av * bv);
+        if (isNumOf(a.get(), 0.0) || isNumOf(b.get(), 0.0))
+            return mkNum(0.0);
+        if (isNumOf(a.get(), 1.0))
+            return b;
+        if (isNumOf(b.get(), 1.0))
+            return a;
+        if (isNumOf(a.get(), -1.0))
+            return mkNeg(std::move(b));
+        break;
+    case Node::Div:
+        if (an && bn)
+            return mkNum(av / bv); // runtime division, inf/NaN ok
+        if (isNumOf(a.get(), 0.0))
+            return mkNum(0.0);
+        if (isNumOf(b.get(), 1.0))
+            return a;
+        break;
+    case Node::Pow:
+        if (an && bn)
+            return mkNum(std::pow(av, bv)); // runtime pow
+        if (isNumOf(b.get(), 1.0))
+            return a;
+        if (isNumOf(b.get(), 0.0))
+            return mkNum(1.0);
+        break;
+    case Node::Mod:
+        if (an && bn)
+            return mkNum(std::fmod(av, bv));
+        break;
+    default:
+        break;
+    }
+
+    auto n = std::make_unique<Node>();
+    n->kind = k;
+    n->lhs = std::move(a);
+    n->rhs = std::move(b);
+    return n;
+}
+
+std::unique_ptr<Node> mulOf(std::unique_ptr<Node> a, std::unique_ptr<Node> b)
+{
+    return mkBin(Node::Mul, std::move(a), std::move(b));
+}
+
+// d(arg)/dx rules for one-argument calls; nullptr + message when unknown.
+std::unique_ptr<Node> diffCall(const Node *n, std::unique_ptr<Node> du,
+                               std::string &err)
+{
+    const Node *u = n->args[0].get();
+    auto uC = cloneNode(u);
+
+    auto overU = [&](std::unique_ptr<Node> num) {
+        return mkBin(Node::Div, std::move(num), std::move(uC));
+    };
+
+    if (n->name == "sin")
+        return mulOf(mkCall("cos", std::move(uC)), std::move(du));
+    if (n->name == "cos")
+        return mulOf(mkNeg(mkCall("sin", std::move(uC))), std::move(du));
+    if (n->name == "tan")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(mkCall("cos", cloneNode(u)), mkCall("cos", cloneNode(u))));
+    if (n->name == "cot")
+        return mkNeg(mkBin(Node::Div, std::move(du),
+                           mulOf(mkCall("sin", cloneNode(u)), mkCall("sin", cloneNode(u)))));
+    if (n->name == "sec")
+        return mulOf(mulOf(mkCall("sec", cloneNode(u)), mkCall("tan", std::move(uC))),
+                     std::move(du));
+    if (n->name == "csc")
+        return mkNeg(mulOf(mulOf(mkCall("csc", cloneNode(u)), mkCall("cot", std::move(uC))),
+                           std::move(du)));
+    if (n->name == "atan")
+        return mkBin(Node::Div, std::move(du),
+                     mkBin(Node::Add, mkNum(1.0), mulOf(cloneNode(u), cloneNode(u))));
+    if (n->name == "sinh")
+        return mulOf(mkCall("cosh", std::move(uC)), std::move(du));
+    if (n->name == "cosh")
+        return mulOf(mkCall("sinh", std::move(uC)), std::move(du));
+    if (n->name == "tanh")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(mkCall("cosh", cloneNode(u)), mkCall("cosh", cloneNode(u))));
+    if (n->name == "exp")
+        return mulOf(mkCall("exp", std::move(uC)), std::move(du));
+    if (n->name == "ln")
+        return overU(std::move(du));
+    if (n->name == "sqrt")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(mkNum(2.0), mkCall("sqrt", std::move(uC))));
+    if (n->name == "cbrt")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(mkNum(3.0),
+                           mulOf(mkCall("cbrt", cloneNode(u)), mkCall("cbrt", cloneNode(u)))));
+
+    // Denominator-sqrt cases handled with fresh copies below.
+    if (n->name == "acos")
+        return mkNeg(mkBin(Node::Div, std::move(du),
+                           mkCall("sqrt", mkBin(Node::Sub, mkNum(1.0),
+                                                mulOf(cloneNode(u), cloneNode(u))))));
+    if (n->name == "acosh")
+        return mkBin(Node::Div, std::move(du),
+                     mkCall("sqrt", mkBin(Node::Sub, mulOf(cloneNode(u), cloneNode(u)), mkNum(1.0))));
+    if (n->name == "asinh")
+        return mkBin(Node::Div, std::move(du),
+                     mkCall("sqrt", mkBin(Node::Add, mulOf(cloneNode(u), cloneNode(u)), mkNum(1.0))));
+    if (n->name == "atanh")
+        return mkBin(Node::Div, std::move(du),
+                     mkBin(Node::Sub, mkNum(1.0), mulOf(cloneNode(u), cloneNode(u))));
+    if (n->name == "log10" || n->name == "log")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(std::move(uC), mkNum(2.302585092994046)));
+    if (n->name == "log2")
+        return mkBin(Node::Div, std::move(du),
+                     mulOf(std::move(uC), mkNum(0.6931471805599453)));
+
+    err = "cannot differentiate '" + n->name + "' symbolically yet";
+    return nullptr;
+}
+
+std::unique_ptr<Node> diffNode(const Node *n, std::string &err)
+{
+    if (!n)
+        return nullptr;
+
+    switch (n->kind)
+    {
+    case Node::Num:
+        return mkNum(0.0);
+    case Node::Var:
+        return mkNum(1.0);
+    case Node::VarY:
+    case Node::VarV:
+        return mkNum(0.0); // other free variables act as constants
+    case Node::Neg:
+    {
+        auto d = diffNode(n->lhs.get(), err);
+        if (!d)
+            return nullptr;
+        return mkNeg(std::move(d));
+    }
+    case Node::Add:
+    case Node::Sub:
+    {
+        auto dl = diffNode(n->lhs.get(), err);
+        auto dr = diffNode(n->rhs.get(), err);
+        if (!dl || !dr)
+            return nullptr;
+        return mkBin(n->kind, std::move(dl), std::move(dr));
+    }
+    case Node::Mul:
+    {
+        auto dl = diffNode(n->lhs.get(), err);
+        auto dr = diffNode(n->rhs.get(), err);
+        if (!dl || !dr)
+            return nullptr;
+        return mkBin(Node::Add,
+                     mulOf(std::move(dl), cloneNode(n->rhs.get())),
+                     mulOf(cloneNode(n->lhs.get()), std::move(dr)));
+    }
+    case Node::Div:
+    {
+        auto dl = diffNode(n->lhs.get(), err);
+        auto dr = diffNode(n->rhs.get(), err);
+        if (!dl || !dr)
+            return nullptr;
+        // (l'r - l r') / r^2; when l is a constant this collapses to -l r'/r^2.
+        if (!containsX(n->lhs.get()))
+        {
+            return mkBin(Node::Div,
+                         mkNeg(mulOf(cloneNode(n->lhs.get()), std::move(dr))),
+                         mulOf(cloneNode(n->rhs.get()), cloneNode(n->rhs.get())));
+        }
+        return mkBin(Node::Div,
+                     mkBin(Node::Sub,
+                           mulOf(std::move(dl), cloneNode(n->rhs.get())),
+                           mulOf(cloneNode(n->lhs.get()), std::move(dr))),
+                     mulOf(cloneNode(n->rhs.get()), cloneNode(n->rhs.get())));
+    }
+    case Node::Mod:
+        err = "cannot differentiate '%' symbolically";
+        return nullptr;
+    case Node::Pow:
+    {
+        const bool uHasX = containsX(n->lhs.get());
+        const bool vHasX = containsX(n->rhs.get());
+        if (!vHasX)
+        {
+            // power rule: d(u^v) = v * u^(v-1) * u'
+            auto du = diffNode(n->lhs.get(), err);
+            if (!du)
+                return nullptr;
+            return mulOf(mulOf(cloneNode(n->rhs.get()),
+                               mkBin(Node::Pow, cloneNode(n->lhs.get()),
+                                     mkBin(Node::Sub, cloneNode(n->rhs.get()), mkNum(1.0)))),
+                         std::move(du));
+        }
+        if (!uHasX)
+        {
+            // exponential rule: d(a^v) = a^v * ln(a) * v'
+            auto dv = diffNode(n->rhs.get(), err);
+            if (!dv)
+                return nullptr;
+            return mulOf(mulOf(mkBin(Node::Pow, cloneNode(n->lhs.get()), cloneNode(n->rhs.get())),
+                               mkCall("ln", cloneNode(n->lhs.get()))),
+                         std::move(dv));
+        }
+        // general: u^v * (v' ln u + v u'/u)
+        auto du = diffNode(n->lhs.get(), err);
+        auto dv = diffNode(n->rhs.get(), err);
+        if (!du || !dv)
+            return nullptr;
+        return mulOf(mkBin(Node::Pow, cloneNode(n->lhs.get()), cloneNode(n->rhs.get())),
+                     mkBin(Node::Add,
+                           mulOf(std::move(dv), mkCall("ln", cloneNode(n->lhs.get()))),
+                           mulOf(cloneNode(n->rhs.get()),
+                                 mkBin(Node::Div, std::move(du), cloneNode(n->lhs.get())))));
+    }
+    case Node::Call:
+    {
+        if (n->name == "pow" && n->args.size() == 2)
+        {
+            // Rewrap as a Pow node and differentiate that.
+            auto fake = std::make_unique<Node>();
+            fake->kind = Node::Pow;
+            fake->lhs = cloneNode(n->args[0].get());
+            fake->rhs = cloneNode(n->args[1].get());
+            return diffNode(fake.get(), err);
+        }
+        if (n->args.size() != 1)
+        {
+            err = "cannot differentiate '" + n->name + "' symbolically yet";
+            return nullptr;
+        }
+        auto du = diffNode(n->args[0].get(), err);
+        if (!du)
+            return nullptr;
+        if (n->name == "asin")
+        {
+            return mkBin(Node::Div, std::move(du),
+                         mkCall("sqrt", mkBin(Node::Sub, mkNum(1.0),
+                                              mulOf(cloneNode(n->args[0].get()),
+                                                    cloneNode(n->args[0].get())))));
+        }
+        return diffCall(n, std::move(du), err);
+    }
+    }
+    err = "cannot differentiate this expression yet";
+    return nullptr;
+}
+
+//*
+//* Pretty-printer (renders an AST back to engine-parseable source)
+//*
+
+int nodePrec(const Node &n)
+{
+    switch (n.kind)
+    {
+    case Node::Add:
+    case Node::Sub:
+        return 1;
+    case Node::Mul:
+    case Node::Div:
+    case Node::Mod:
+        return 2;
+    case Node::Neg:
+        return 3;
+    case Node::Pow:
+        return 4;
+    default:
+        return 5;
+    }
+}
+
+std::string printNode(const Node &n)
+{
+    auto wrap = [&](std::string s, const Node *child, bool right, int parentPrec) {
+        if (!child)
+            return s;
+        const bool negativeNum = child->kind == Node::Num && child->num < 0.0;
+        if (nodePrec(*child) < parentPrec || (negativeNum && parentPrec >= 2))
+            return "(" + s + ")";
+        if (nodePrec(*child) == parentPrec && right)
+            return "(" + s + ")";
+        return s;
+    };
+
+    switch (n.kind)
+    {
+    case Node::Num:
+        return formatNumber(n.num);
+    case Node::Var:
+        return "x";
+    case Node::VarY:
+        return "y";
+    case Node::VarV:
+        return "v";
+    case Node::Neg:
+        return "-" + printNode(*n.lhs);
+    case Node::Add:
+        return printNode(*n.lhs) + " + " + wrap(printNode(*n.rhs), n.rhs.get(), true, 1);
+    case Node::Sub:
+        return printNode(*n.lhs) + " - " + wrap(printNode(*n.rhs), n.rhs.get(), true, 1);
+    case Node::Mul:
+        return wrap(printNode(*n.lhs), n.lhs.get(), false, 2) + " * " +
+               wrap(printNode(*n.rhs), n.rhs.get(), false, 2);
+    case Node::Div:
+        return wrap(printNode(*n.lhs), n.lhs.get(), false, 2) + " / " +
+               wrap(printNode(*n.rhs), n.rhs.get(), true, 2);
+    case Node::Mod:
+        return wrap(printNode(*n.lhs), n.lhs.get(), false, 2) + " % " +
+               wrap(printNode(*n.rhs), n.rhs.get(), false, 2);
+    case Node::Pow:
+        return wrap(printNode(*n.lhs), n.lhs.get(), true, 4) + "^" +
+               printNode(*n.rhs);
+    case Node::Call:
+    {
+        std::string s = n.name + "(";
+        for (size_t i = 0; i < n.args.size(); ++i)
+        {
+            if (i)
+                s += ", ";
+            s += printNode(*n.args[i]);
+        }
+        return s + ")";
+    }
+    }
+    return "?";
 }
 
 } // anonymous namespace
@@ -592,13 +1044,19 @@ bool Expression::compile(const std::string &source, bool allowX, std::string &er
 bool Expression::compile(const std::string &source, bool allowX,
                          const std::map<std::string, double> *vars, std::string &error)
 {
+    return compile(source, allowX, false, vars, error);
+}
+
+bool Expression::compile(const std::string &source, bool allowX, bool allowV,
+                         const std::map<std::string, double> *vars, std::string &error)
+{
     clear();
 
     std::vector<Token> tokens = tokenize(source, error);
     if (tokens.empty())
         return false;
 
-    Parser parser(tokens, allowX, vars);
+    Parser parser(tokens, allowX, vars, allowV);
     root_ = parser.parse(error);
     if (!root_)
         return false;
@@ -617,7 +1075,38 @@ double Expression::evaluate(double x, double y, bool &ok) const
     ok = root_ != nullptr;
     if (!root_)
         return std::numeric_limits<double>::quiet_NaN();
-    return evalNode(*root_, x, y, ok);
+    return evalNode(*root_, x, y, 0.0, ok);
+}
+
+double Expression::evaluate(double x, double y, double v, bool &ok) const
+{
+    ok = root_ != nullptr;
+    if (!root_)
+        return std::numeric_limits<double>::quiet_NaN();
+    return evalNode(*root_, x, y, v, ok);
+}
+
+Expression Expression::differentiate(std::string &error) const
+{
+    Expression out;
+    if (!root_)
+    {
+        error = "no compiled expression to differentiate";
+        return out;
+    }
+    std::unique_ptr<Node> d = diffNode(root_.get(), error);
+    if (!d)
+        return out;
+    out.root_ = std::move(d);
+    out.source_ = out.sourceText();
+    return out;
+}
+
+std::string Expression::sourceText() const
+{
+    if (!root_)
+        return "";
+    return printNode(*root_);
 }
 
 std::string formatNumber(double v)

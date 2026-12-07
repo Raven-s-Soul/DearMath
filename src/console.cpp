@@ -39,7 +39,7 @@ bool isName(const std::string &s)
 // Names owned by the engine: assigning to them would only shadow confusingly.
 bool isReservedName(const std::string &s)
 {
-    return s == "x" || s == "y" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "x" || s == "y" || s == "v" || s == "pi" || s == "e" || s == "tau" || s == "phi";
 }
 
 // Split "<expr> a b c": takes exactly 'count' whitespace-separated numbers
@@ -244,7 +244,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":solve <f> a b   root of f(x)=0 in [a,b] \n", colInfo);
         logger.log(out + ":int <f> a b     definite integral of f \n", colInfo);
         logger.log(out + ":diff <f> x0     derivative of f at x0 \n", colInfo);
+        logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
+        logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
     }
@@ -342,7 +344,40 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             else if (cmd == ":int")
                 out += "Usage: :int <expr(x)> <a> <b>   (definite integral) \n";
             else if (cmd == ":diff")
-                out += "Usage: :diff <expr(x)> <x0>   (derivative at x0) \n";
+            {
+                // :diff without a trailing x0 is symbolic:
+                // print d/dx and plot the derivative.
+                std::string symExpr = trim(input.substr(cmd.size()));
+                math::Expression se;
+                std::string serr;
+                if (se.compile(symExpr, true, &vars.values(), serr))
+                {
+                    std::string derr;
+                    math::Expression d = se.differentiate(derr);
+                    if (d.isValid())
+                    {
+                        std::string text = d.sourceText();
+                        logger.log(out + "d/dx ( " + symExpr + " ) = " + text + " \n", colResult);
+                        if (graph.setExpression(text, serr))
+                        {
+                            showGraph = true;
+                            logger.log(out + "plotting the derivative \n", colInfo);
+                        }
+                    }
+                    else
+                    {
+                        out += derr + " \n";
+                        logger.log(out, colError);
+                    }
+                }
+                else
+                {
+                    out += "Usage: :diff <expr(x)> <x0>   (numeric) or :diff <expr(x)>   (symbolic) \n";
+                    out += serr + " \n";
+                    logger.log(out, colError);
+                }
+                return;
+            }
             else
                 out += "Usage: :ode <expr(x,y)> <x0> <y0> <x1> <h>   (y' = expr, RK4) \n";
             logger.log(out, colError);
@@ -437,6 +472,61 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         double pad = (yhi - ylo) * 0.1 + 1e-9;
         double xlo = std::min(p[0], p[2]), xhi = std::max(p[0], p[2]);
+        double xpad = (xhi - xlo) * 0.05 + 1e-9;
+        graph.setSeries(o.points);
+        graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
+        showGraph = true;
+        logger.log(out + "plotted " + std::to_string(o.points.size()) +
+                       " solution points (orange) \n",
+                   colInfo);
+        return;
+    }
+
+    // Second-order IVP: :ode2 <f(x,y,v)> x0 y0 v0 x1 h   (y'' = f)
+    if (cmd == ":ode2")
+    {
+        std::string expr;
+        std::vector<double> p;
+        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), 5, expr, p))
+        {
+            out += "Usage: :ode2 <expr(x,y,v)> <x0> <y0> <v0> <x1> <h>   (y'' = expr, RK4) \n";
+            logger.log(out, colError);
+            return;
+        }
+
+        math::Expression e;
+        std::string error;
+        if (!e.compile(expr, true, true, &vars.values(), error))
+        {
+            out += error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+
+        double finalV = 0.0;
+        calc::OdeResult o = calc::solveOde2(
+            [&](double x, double y, double v) { bool ok = true; return e.evaluate(x, y, v, ok); },
+            p[0], p[1], p[2], p[3], p[4], finalV);
+        if (!o.ok)
+        {
+            out += o.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        vars.set("ans", o.value, true);
+        out += "y(" + math::formatNumber(p[3]) + ") = " + math::formatNumber(o.value) +
+               ",  y'(" + math::formatNumber(p[3]) + ") = " + math::formatNumber(finalV) +
+               "   (y stored in ans) \n";
+        logger.log(out, colResult);
+
+        double ylo = o.points.front().second, yhi = ylo;
+        for (const auto &pt : o.points)
+        {
+            ylo = std::min(ylo, pt.second);
+            yhi = std::max(yhi, pt.second);
+        }
+        double pad = (yhi - ylo) * 0.1 + 1e-9;
+        double xlo = std::min(p[0], p[3]), xhi = std::max(p[0], p[3]);
         double xpad = (xhi - xlo) * 0.05 + 1e-9;
         graph.setSeries(o.points);
         graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);

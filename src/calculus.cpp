@@ -200,4 +200,68 @@ OdeResult solveOde(const std::function<double(double, double)> &f,
     return r;
 }
 
+OdeResult solveOde2(const std::function<double(double, double, double)> &f,
+                    double x0, double y0, double v0, double x1, double h,
+                    double &finalV)
+{
+    OdeResult r;
+    finalV = 0.0;
+    if (!(h > 0.0))
+    {
+        r.error = "step size must be positive";
+        return r;
+    }
+    if (!finitePair(x0, y0) || !finitePair(v0, x1))
+    {
+        r.error = "x0, y0, v0 and x1 must be finite";
+        return r;
+    }
+
+    int steps = static_cast<int>(std::ceil(std::fabs(x1 - x0) / h));
+    if (steps < 1)
+        steps = 1;
+    double hs = (x1 - x0) / steps;
+
+    double x = x0;
+    double y = y0;
+    double v = v0;
+    r.points.emplace_back(x, y);
+    for (int i = 0; i < steps; ++i)
+    {
+        // RK4 over the state (y, v) with dy/dx = v, dv/dx = f(x, y, v).
+        double k1y = v;
+        double k1v = f(x, y, v);
+        double k2y = v + hs * k1v / 2.0;
+        double k2v = f(x + hs / 2.0, y + hs * k1y / 2.0, v + hs * k1v / 2.0);
+        double k3y = v + hs * k2v / 2.0;
+        double k3v = f(x + hs / 2.0, y + hs * k2y / 2.0, v + hs * k2v / 2.0);
+        double k4y = v + hs * k3v;
+        double k4v = f(x + hs, y + hs * k3y, v + hs * k3v);
+
+        if (!finitePair(k1y, k1v) || !finitePair(k2y, k2v) ||
+            !finitePair(k3y, k3v) || !finitePair(k4y, k4v))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+
+        y += hs * (k1y + 2.0 * k2y + 2.0 * k3y + k4y) / 6.0;
+        v += hs * (k1v + 2.0 * k2v + 2.0 * k3v + k4v) / 6.0;
+        x += hs;
+        if (!finitePair(y, v))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+        r.points.emplace_back(x, y);
+    }
+
+    finalV = v;
+    r.value = y;
+    r.ok = true;
+    return r;
+}
+
 } // namespace calc

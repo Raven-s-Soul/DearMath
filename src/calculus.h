@@ -38,9 +38,17 @@ struct OdeResult
 {
     bool ok = false;
     std::string error;
+    double value = 0.0; // y(x1)
     std::vector<std::pair<double, double>> points;
 };
 OdeResult solveOde(const std::function<double(double, double)> &f,
                    double x0, double y0, double x1, double h);
+
+// Second-order IVP y'' = f(x, y, y') as the first-order pair y' = v,
+// v' = f(x, y, v), same fixed-step RK4. points are (x, y(x)); finalV
+// holds y'(x1) and value holds y(x1).
+OdeResult solveOde2(const std::function<double(double, double, double)> &f,
+                    double x0, double y0, double v0, double x1, double h,
+                    double &finalV);
 
 } // namespace calc

@@ -27,6 +27,12 @@ public:
     Expression(); // out-of-line ctor/dtor: required around unique_ptr to incomplete Node
     ~Expression();
 
+    // Tree-based type: move-only (unique_ptr root, incomplete Node).
+    Expression(Expression &&) = default;
+    Expression &operator=(Expression &&) = default;
+    Expression(const Expression &) = delete;
+    Expression &operator=(const Expression &) = delete;
+
     // Parse the expression. When allowX is false, the variable 'x' is rejected.
     // On failure, error holds a human-readable message with position info.
     bool compile(const std::string &source, bool allowX, std::string &error);
@@ -35,6 +41,11 @@ public:
     // identifiers resolve to their stored values at compile time; a plain
     // re-compile picks up changed values.
     bool compile(const std::string &source, bool allowX,
+                 const std::map<std::string, double> *vars, std::string &error);
+
+    // Full form: allowV additionally binds 'v' as a free variable
+    // (used by :ode2 for y' = v, v' = f(x, y, v)).
+    bool compile(const std::string &source, bool allowX, bool allowV,
                  const std::map<std::string, double> *vars, std::string &error);
 
     bool isValid() const { return root_ != nullptr; }
@@ -48,6 +59,17 @@ public:
     // Evaluate with both free variables: 'x' and 'y' (analysis layer:
     // :ode compiles f(x, y) and re-evaluates per RK4 stage).
     double evaluate(double x, double y, bool &ok) const;
+
+    // Evaluate with x, y and 'v' (the :ode2 derivative state).
+    double evaluate(double x, double y, double v, bool &ok) const;
+
+    // Symbolic derivative d/dx of the compiled tree: returns a new compiled
+    // Expression (constant-folded + identity-simplified). error is set when
+    // the tree contains something not differentiable symbolically.
+    Expression differentiate(std::string &error) const;
+
+    // Renders the compiled tree back to engine-parseable source text.
+    std::string sourceText() const;
 
 private:
     std::unique_ptr<Node> root_;
