@@ -75,6 +75,7 @@ add_subdirectory(src)
 add_executable(DearMathCLI
     cli/main_cli.cpp
     src/expression.cpp
+    src/matrix.cpp
 )
 
 # !Tests (expression engine is UI-free, so it can be unit-tested headless)
@@ -87,3 +88,4 @@ add_executable(test_expression
 )
 add_test(NAME expression COMMAND test_expression)
 add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
+add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")

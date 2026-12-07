@@ -10,6 +10,7 @@
 // (:help, :vars, :forget, :plot, :range, :quit).
 
 #include "../src/expression.h"
+#include "../src/matrix.h"
 
 #include <algorithm>
 #include <cctype>
@@ -35,9 +36,9 @@ namespace
 {
 
 std::map<std::string, std::complex<double>> g_vars;
+std::map<std::string, math::Matrix> g_mats; // vector/matrix layer (matrix.cpp)
 double g_xMin = -10.0, g_xMax = 10.0;
 bool g_json = false; // --json: one JSON object per line (for scripts / AI agents)
-
 // Minimal JSON string escaping (input is echoed back verbatim otherwise).
 std::string jsonEscape(const std::string &s)
 {
@@ -91,6 +92,58 @@ void emitJson(const std::string &input, const char *kind, const math::Value &v)
     std::printf("}\n");
 }
 
+// True when the text contains an array literal ('[' outside of nothing —
+// the engine tokenizer never emits '[', so a plain scan is enough).
+bool containsArrayLiteral(const std::string &s)
+{
+    return s.find('[') != std::string::npos;
+}
+
+// Human-readable one-line result of the matrix layer.
+void printMatResult(const math::MatResult &r)
+{
+    if (!r.ok)
+    {
+        std::printf("-> %s\n", r.error.c_str());
+        return;
+    }
+    if (r.isMatrix)
+        std::printf("= %s\n", math::formatMatrix(r.matrix).c_str());
+    else
+        std::printf("= %s\n", math::formatNumber(r.number).c_str());
+}
+
+// Machine-readable matrix-layer result (values, assignments and errors).
+void emitMatJson(const std::string &input, const char *kind, const math::MatResult &r)
+{
+    std::printf("{\"ok\":%s,\"input\":\"%s\"", r.ok ? "true" : "false",
+                jsonEscape(input).c_str());
+    if (!r.ok)
+    {
+        std::printf(",\"kind\":\"%s\",\"error\":\"%s\"}\n", kind,
+                    jsonEscape(r.error).c_str());
+        return;
+    }
+    if (r.isMatrix)
+    {
+        std::printf(",\"kind\":\"matrix\",\"value\":\"%s\",\"rows\":%d,\"cols\":%d,\"data\":[",
+                    math::formatMatrix(r.matrix).c_str(), r.matrix.rows, r.matrix.cols);
+        for (int i = 0; i < r.matrix.rows; ++i)
+        {
+            std::printf("%s[", i ? "," : "");
+            for (int j = 0; j < r.matrix.cols; ++j)
+                std::printf("%s%s", j ? "," : "", jsonNumber(r.matrix.at(i, j)).c_str());
+            std::printf("]");
+        }
+        std::printf("]}\n");
+    }
+    else
+    {
+        std::printf(",\"kind\":\"%s\",\"value\":\"%s\",\"real\":%s,\"imag\":0}\n",
+                    kind, math::formatNumber(r.number).c_str(), jsonNumber(r.number).c_str());
+    }
+}
+
 bool isName(const std::string &s)
 {
     if (s.empty() || !(isalpha((unsigned char)s[0]) || s[0] == '_'))
@@ -112,6 +165,9 @@ void printHelp()
     std::printf(
         "Commands:\n"
         "  <name> = <expr>   store a variable, usable in later lines and :plot\n"
+        "  v = [1, 2, 3]     vector;  m = [[1,2],[3,4]]  matrix (shared layer)\n"
+        "  2*v  m*m  det(m)  dot(a,b)  tr(m)=transpose  trace(m)  norm(v)\n"
+        "  cross(a,b)  inv(m)  eye(n)  solve(m, b)\n"
         "  :vars             list variables\n"
         "  :forget <name>    remove one variable ('all' to clear)\n"
         "  :plot <expr>      ASCII-plot y = expr(x) over the current range\n"
@@ -242,11 +298,13 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
     }
     if (line == ":vars")
     {
-        if (g_vars.empty())
+        if (g_vars.empty() && g_mats.empty())
             std::printf("-> no variables stored\n");
         for (const auto &kv : g_vars)
             std::printf("  %s = %s\n", kv.first.c_str(),
                         math::formatComplex(kv.second.real(), kv.second.imag()).c_str());
+        for (const auto &kv : g_mats)
+            std::printf("  %s = %s\n", kv.first.c_str(), math::formatMatrix(kv.second).c_str());
         return true;
     }
     if (line.rfind(":forget", 0) == 0)
@@ -260,8 +318,11 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
         }
         name = name.substr(b2);
         if (name == "all")
+        {
             g_vars.clear();
-        else if (!g_vars.erase(name))
+            g_mats.clear();
+        }
+        else if (!g_vars.erase(name) && !g_mats.erase(name))
             std::printf("-> no variable named '%s'\n", name.c_str());
         return true;
     }
@@ -329,6 +390,29 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
                 anyError = true;
                 return true;
             }
+            math::MatResult mr;
+            if (containsArrayLiteral(rhs) || referencesMatrix(rhs, g_mats))
+            {
+                mr = math::matEval(rhs, g_mats);
+                if (!mr.ok)
+                {
+                    if (g_json) emitMatJson(line, "var", mr);
+                    else std::printf("-> %s\n", mr.error.c_str());
+                    anyError = true;
+                    return true;
+                }
+                if (mr.isMatrix)
+                    g_mats[name] = mr.matrix;
+                else
+                    g_vars[name] = std::complex<double>(mr.number, 0.0);
+                if (g_json)
+                    emitMatJson(line, "var", mr);
+                else if (mr.isMatrix)
+                    std::printf("%s = %s\n", name.c_str(), math::formatMatrix(mr.matrix).c_str());
+                else
+                    std::printf("%s = %s\n", name.c_str(), math::formatNumber(mr.number).c_str());
+                return true;
+            }
             math::Value v = math::evaluateExpression(rhs, g_vars);
             if (!v.ok)
             {
@@ -346,6 +430,18 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
             return true;
         }
         // Left side not a plain name: fall through (e.g. "2 = 3" errors below).
+    }
+
+    // Matrix layer: array literals or references to stored vectors/matrices
+    // bypass the scalar engine entirely.
+    if (containsArrayLiteral(line) || referencesMatrix(line, g_mats))
+    {
+        math::MatResult r = math::matEval(line, g_mats);
+        if (g_json) emitMatJson(line, "value", r);
+        else printMatResult(r);
+        if (!r.ok)
+            anyError = true;
+        return true;
     }
 
     math::Value v = math::evaluateExpression(line, g_vars);
@@ -421,6 +517,15 @@ int main(int argc, char **argv)
         {
             expr += " ";
             expr += args[i];
+        }
+        // Matrix layer first when the text uses array literals
+        // (g_mats is always empty in one-shot mode).
+        if (containsArrayLiteral(expr))
+        {
+            math::MatResult r = math::matEval(expr, g_mats);
+            if (g_json) emitMatJson(expr, "value", r);
+            else printMatResult(r);
+            return r.ok ? 0 : 1;
         }
         math::Value v = math::evaluateExpression(expr, g_vars);
         if (g_json)

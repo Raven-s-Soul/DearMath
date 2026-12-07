@@ -605,17 +605,22 @@ int main()
         math::MatResult r3 = math::matEval("det(m)", named);
         bool evDet = r3.ok && !r3.isMatrix && r3.number == -2.0;
         math::MatResult r4 = math::matEval("dot(a, b)", named);
+        math::MatResult rt = math::matEval("trace(m)", named); // diagonal sum = 5
+        math::MatResult rtErr = math::matEval("trace(a)", named); // not square
         bool evDot = r4.ok && !r4.isMatrix && r4.number == 32.0;
+        bool evTrace = rt.ok && !rt.isMatrix && rt.number == 5.0;
+        bool evTraceReject = !rtErr.ok;
         math::MatResult r5 = math::matEval("m + 1", named);
         bool evMixRejected = !r5.ok;
         math::MatResult r6 = math::matEval("[[1,0],[0,1]] * m", named);
         bool evLit = r6.ok && r6.isMatrix && r6.matrix.at(1, 0) == 3.0;
         bool refTrue = math::referencesMatrix("m + a", named);
         bool refFalse = !math::referencesMatrix("sin(x) + pi", named);
-        if (!evScale || !evMul || !evDet || !evDot || !evMixRejected || !evLit || !refTrue || !refFalse)
+        if (!evScale || !evMul || !evDet || !evDot || !evTrace || !evTraceReject ||
+            !evMixRejected || !evLit || !refTrue || !refFalse)
         {
-            std::printf("FAIL  matrix evaluator (scale=%d mul=%d det=%d dot=%d mix=%d lit=%d ref=%d/%d)\n",
-                        evScale, evMul, evDet, evDot, evMixRejected, evLit, refTrue, refFalse);
+            std::printf("FAIL  matrix evaluator (scale=%d mul=%d det=%d dot=%d trace=%d/%d mix=%d lit=%d ref=%d/%d)\n",
+                        evScale, evMul, evDet, evDot, evTrace, evTraceReject, evMixRejected, evLit, refTrue, refFalse);
             ++failures;
         }
         else

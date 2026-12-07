@@ -626,6 +626,21 @@ struct Parser
             out.number = d;
             return true;
         }
+        if (name == "trace")
+        {
+            // Sum of the main diagonal (scalar). 'tr' stays transpose, the
+            // more common console shorthand; trace() is the unambiguous name.
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            if (!args[0].m.isSquare())
+                return fail("trace() needs a square matrix");
+            double s = 0.0;
+            for (int i = 0; i < args[0].m.rows; ++i)
+                s += args[0].m.at(i, i);
+            out.isMatrix = false;
+            out.number = s;
+            return true;
+        }
         if (name == "tr")
         {
             if (args.size() != 1 || !needMatrix(0))
@@ -710,7 +725,7 @@ struct Parser
             return true;
         }
         return fail("unknown function '" + name +
-                    "' (have: det, tr, norm, dot, cross, inv, eye, solve, element)");
+                    "' (have: det, tr, trace, norm, dot, cross, inv, eye, solve, element)");
     }
 
     bool atom(Val &out)

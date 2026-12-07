@@ -24,7 +24,10 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   `sqrt(-4) = 2i`, `exp(i*pi) = -1`, plus abs/arg/re/im/conj and complex
   variables (`z = 3+4i`). Real results still print plain; plots stay real.
 - ✔ Unit tests for the variable store, matrix operations and the complex layer.
-- ✘ Vectors/matrices in the CLI (currently scalars + complex there).
+- ✔ Vectors/matrices in the CLI: same literal syntax and functions as the GUI
+  console (`v = [1,2,3]`, `det(m)`, `solve(m, b)`, ...), `:vars` lists them,
+  and `--json` emits `{"kind":"matrix","rows":..,"cols":..,"data":[[...]]}`.
+  `trace(m)` added as the unambiguous diagonal-sum (tr stays transpose).
 
 ### Analysis layer
 - ✔ Engine gains a second free variable `y` (evaluate(x, y)) for f(x, y) work.
