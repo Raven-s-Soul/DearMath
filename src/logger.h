@@ -57,7 +57,7 @@ public:
 
     void Copy_to_clipboard();
 
-    bool scrollToBottom;
+    bool scrollToBottom = false;
 
     // void HystoryClear()
     // {

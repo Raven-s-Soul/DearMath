@@ -17,7 +17,7 @@ void Logger::draw(bool *p_open)
 
     for (const auto &log : logMessages)
     {
-        ImGui::TextColored(log.color, log.message.c_str());
+        ImGui::TextColored(log.color, "%s", log.message.c_str());
     }
 
     if (scrollToBottom)
@@ -36,7 +36,7 @@ void Logger::LogToFile()
     for (LogMessage i : logMessages)
         str += i.message;
     ImGui::LogToFile(-1, LogFileName);
-    ImGui::LogText(str.c_str());
+    ImGui::LogText("%s", str.c_str());
     ImGui::LogFinish();
 }
 
@@ -46,7 +46,7 @@ void Logger::Copy_to_clipboard()
     for (LogMessage i : logMessages)
         str += i.message + " \n";
     ImGui::LogToClipboard();
-    ImGui::LogText(str.c_str());
+    ImGui::LogText("%s", str.c_str());
     ImGui::LogFinish();
 }
 

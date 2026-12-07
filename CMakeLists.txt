@@ -12,7 +12,7 @@ set(CMAKE_CXX_COMPILER g++)
 # set(CMAKE_CXX_COMPILER cl) # Using Visual Studio
 
 # !Project
-project(project)
+project(DearMath)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})

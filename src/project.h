@@ -26,8 +26,6 @@ class project
 private:
     // Example of data used in the main loop
     ImVec4 clear_color;
-    bool show_demo_window = true;
-    bool show_another_window = false;
     Console console;
 
 public:

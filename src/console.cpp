@@ -6,19 +6,19 @@
 
 void Console::commandEnter()
 {
-    //? Invio e finestra focussed
+    //? Enter pressed and window focused
 
     //* Log to File
     {
         ImGui::LogToFile(-1, LogFileName);
-        ImGui::LogText(text);
+        ImGui::LogText("%s", text);
         ImGui::LogFinish();
     }
 
     logger.log_message(text);
     // History.push_back(text);
 
-    //! Analisi
+    //! Command analysis
     /*
     std::string result(ANSWERS);
     result += "true";

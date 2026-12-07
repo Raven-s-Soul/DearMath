@@ -24,7 +24,7 @@ void delete_file(const char *filename)
 {
     if (std::remove(filename) == 0)
     {
-        LOG("File deletion successfully")
+        LOG("File deleted successfully")
     }
     else
     {
