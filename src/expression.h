@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 #include <memory>
@@ -30,6 +31,12 @@ public:
     // On failure, error holds a human-readable message with position info.
     bool compile(const std::string &source, bool allowX, std::string &error);
 
+    // Same, with optional user-defined variables (name -> value). Matching
+    // identifiers resolve to their stored values at compile time; a plain
+    // re-compile picks up changed values.
+    bool compile(const std::string &source, bool allowX,
+                 const std::map<std::string, double> *vars, std::string &error);
+
     bool isValid() const { return root_ != nullptr; }
     const std::string &source() const { return source_; }
     void clear();
@@ -45,6 +52,9 @@ private:
 
 // One-shot evaluation for the console (variable 'x' is not allowed).
 Value evaluateExpression(const std::string &source);
+
+// One-shot evaluation with user-defined variables available.
+Value evaluateExpression(const std::string &source, const std::map<std::string, double> &vars);
 
 // Compact number formatting shared by console and graph labels.
 std::string formatNumber(double v);

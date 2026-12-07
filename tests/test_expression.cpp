@@ -157,6 +157,58 @@ int main()
     expectPlot("e^x", 1.0, 2.71828182845904523536);
     expectPlot("1/x", 0.0, std::numeric_limits<double>::infinity());
 
+    // User-defined variables (shared store, usable in console and plot lines).
+    {
+        std::map<std::string, double> vars{{"a", 5.0}, {"rate", 0.1}};
+
+        math::Value v = math::evaluateExpression("a*3 + rate", vars);
+        if (v.ok && closeTo(v.number, 15.1))
+            std::printf("ok  vars a*3+rate\n");
+        else
+        {
+            std::printf("FAIL  vars a*3+rate (%s)\n", v.error.c_str());
+            ++failures;
+        }
+
+        math::Value bad = math::evaluateExpression("b + 1", vars);
+        if (!bad.ok)
+            std::printf("ok  vars unknown rejected\n");
+        else
+        {
+            std::printf("FAIL  vars unknown 'b' wrongly accepted\n");
+            ++failures;
+        }
+
+        std::string err;
+        math::Expression pe;
+        if (pe.compile("a*x^2", true, &vars, err))
+        {
+            bool okEval = false;
+            double got = pe.evaluate(2.0, okEval);
+            if (okEval && closeTo(got, 20.0))
+                std::printf("ok  vars in plot expr\n");
+            else
+            {
+                std::printf("FAIL  vars in plot expr got %g\n", got);
+                ++failures;
+            }
+        }
+        else
+        {
+            std::printf("FAIL  vars plot compile (%s)\n", err.c_str());
+            ++failures;
+        }
+
+        math::Value c = math::evaluateExpression("pi", vars);
+        if (c.ok && closeTo(c.number, 3.141592653589793))
+            std::printf("ok  vars do not shadow constants\n");
+        else
+        {
+            std::printf("FAIL  vars shadowed constants\n");
+            ++failures;
+        }
+    }
+
     // formatNumber basics.
     if (math::formatNumber(2.0) != "2" || math::formatNumber(0.5) != "0.5")
     {

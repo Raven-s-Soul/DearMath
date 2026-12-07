@@ -27,6 +27,17 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Event-driven render loop** — sleeps when idle (no CPU burn), refreshes on any event, including clicks in detached viewport windows
 
+•  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
+    ```
+    DearMathCLI "2+3*4"          # one-shot: prints 14
+    DearMathCLI -                # script mode: read lines from stdin
+    DearMathCLI                  # interactive REPL
+    ```
+    In REPL/script mode you can assign variables (`rate = 0.07`, then
+    `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
+    and draw ASCII plots (`:plot a*sin(x)`, `:range -10 10`). Nonzero exit
+    code on errors, so it composes in scripts/pipelines.
+
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 
 ### Building:
@@ -48,7 +59,7 @@ cmake --build build
 ```
 
 ### Tests:
-The expression engine is UI-free and covered by unit tests:
+The expression engine is UI-free and covered by unit tests (plus a CLI smoke test):
 ```
 cmake -B build && cmake --build build && ctest --test-dir build
 ```

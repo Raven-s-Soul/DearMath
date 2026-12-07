@@ -241,8 +241,9 @@ std::vector<Token> tokenize(const std::string &src, std::string &error)
 class Parser
 {
 public:
-    Parser(const std::vector<Token> &tokens, bool allowX)
-        : tokens_(tokens), allowX_(allowX) {}
+    Parser(const std::vector<Token> &tokens, bool allowX,
+           const std::map<std::string, double> *vars = nullptr)
+        : tokens_(tokens), allowX_(allowX), vars_(vars) {}
 
     std::unique_ptr<Node> parse(std::string &error)
     {
@@ -261,6 +262,7 @@ private:
     const std::vector<Token> &tokens_;
     size_t idx_ = 0;
     bool allowX_;
+    const std::map<std::string, double> *vars_;
 
     const Token &peek(size_t ahead = 0) const
     {
@@ -479,6 +481,18 @@ private:
                 return n;
             }
 
+            // User-defined variable (value baked in at compile time).
+            if (vars_)
+            {
+                auto vit = vars_->find(t.text);
+                if (vit != vars_->end())
+                {
+                    auto n = make(Node::Num);
+                    n->num = vit->second;
+                    return n;
+                }
+            }
+
             error = "Unknown identifier '" + t.text + "' at position " + std::to_string(t.pos);
             return nullptr;
         }
@@ -558,13 +572,19 @@ void Expression::clear()
 
 bool Expression::compile(const std::string &source, bool allowX, std::string &error)
 {
+    return compile(source, allowX, nullptr, error);
+}
+
+bool Expression::compile(const std::string &source, bool allowX,
+                         const std::map<std::string, double> *vars, std::string &error)
+{
     clear();
 
     std::vector<Token> tokens = tokenize(source, error);
     if (tokens.empty())
         return false;
 
-    Parser parser(tokens, allowX);
+    Parser parser(tokens, allowX, vars);
     root_ = parser.parse(error);
     if (!root_)
         return false;
@@ -594,6 +614,11 @@ std::string formatNumber(double v)
 
 Value evaluateExpression(const std::string &source)
 {
+    return evaluateExpression(source, std::map<std::string, double>{});
+}
+
+Value evaluateExpression(const std::string &source, const std::map<std::string, double> &vars)
+{
     Value result;
     if (source.empty())
     {
@@ -603,7 +628,7 @@ Value evaluateExpression(const std::string &source)
 
     std::string error;
     Expression expr;
-    if (!expr.compile(source, false, error))
+    if (!expr.compile(source, false, &vars, error))
     {
         result.error = error;
         return result;

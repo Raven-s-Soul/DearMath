@@ -5,7 +5,10 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 ## Planned features
 
 ### Variables (next big one)
-- ✘ Assignment in the console: `a = 1 + 2*3` stores a named value usable in
+- ✔ Engine-level support: named variables resolve during compile
+  (`compile(src, allowX, &vars, err)`), covered by unit tests.
+- ✔ CLI already uses it: `a = 1+2` then `a*3`, `:vars`, `:forget`.
+- ✘ Assignment in the GUI console: `a = 1 + 2*3` stores a named value usable in
   later expressions and in `:plot` (e.g. `:plot a*x^2`).
 - ✘ Variables window (side panel): lists name + value; click a variable to open
   a small popup editor; every edit is echoed to the Logs window.
@@ -13,6 +16,18 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   (`m = [[1,2],[3,4]]`), with a grid-style popup editor for them.
 - ✘ Operators for vectors/matrices: +, scalar *, dot product, matmul, determinant.
 - ✘ Unit tests for the variable store and matrix operations.
+
+### Variable store daemon (separate small project, same repo or sibling)
+- ✘ Localhost-only background app: the single place variables live, so any app
+  crashing never loses data and several apps share one live store.
+- ✘ Line protocol over TCP (works identically on every OS):
+  `SET n v` / `GET n` / `DEL n` / `KEYS` / `LOG n` / `WATCH n` (pushes
+  `CHANGED n v` to subscribers — the thing a plain file cannot do).
+- ✘ Durability: append-only change log, replay on start.
+- ✘ DearMath plugs in as a second implementation of the store interface
+  (in-proc vs socket client, one flag to switch).
+- ✘ Future, not core: bind beyond localhost to host it centrally; protocol stays
+  identical, only the address changes.
 
 ### Multiple graphs
 - ✘ Several graphs open at once, each with its own expression, view range and color.

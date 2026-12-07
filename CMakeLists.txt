@@ -65,6 +65,12 @@ find_package(OpenGL REQUIRED)
 # !Build
 add_subdirectory(src)
 
+# !CLI: same engine as the GUI, no ImGui/GLFW/OpenGL dependency
+add_executable(DearMathCLI
+    cli/main_cli.cpp
+    src/expression.cpp
+)
+
 # !Tests (expression engine is UI-free, so it can be unit-tested headless)
 enable_testing()
 add_executable(test_expression
@@ -72,3 +78,4 @@ add_executable(test_expression
     src/expression.cpp
 )
 add_test(NAME expression COMMAND test_expression)
+add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
