@@ -55,6 +55,16 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     The same engine serves the GUI, the CLI and the planned localhost daemon,
     so a human, a shell pipeline and an AI agent all talk to one math core.
 
+•  **DearMathDaemon** — localhost-only variable store (shared live state):
+    ```
+    DearMathDaemon                 # listens on 127.0.0.1:48780
+    PING / SET n v / GET n / DEL n / KEYS / LOG n / WATCH n / QUIT
+    ```
+    Line protocol over TCP, one command per line; `WATCH n` makes the
+    daemon push `CHANGED n v` to subscribers whenever anyone sets/deletes
+    the key. Every change is appended to a log file and replayed at start,
+    so no app ever loses the store. Same machine, no auth, no remote bind.
+
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 
 ### Building:

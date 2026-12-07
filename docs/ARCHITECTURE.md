@@ -22,6 +22,10 @@ console.cpp/.h      GUI console widget: assignments, :commands. Wires
 graph.cpp/.h        plot window; re-compiles when VarStore.version changes.
 variables.cpp/.h    Variables window (scalar popup edit / matrix cell grid).
 cli/main_cli.cpp    same engine without ImGui/GLFW; --json for machines.
+daemon/main_daemon.cpp  localhost variable store (std + sockets only, no
+                    engine deps): line protocol SET/GET/DEL/KEYS/LOG/WATCH/
+                    QUIT, WATCH pushes "CHANGED n v", append-only log file
+                    replayed at start, thread-per-connection.
 ```
 
 ## Targets

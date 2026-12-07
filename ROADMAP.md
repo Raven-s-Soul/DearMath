@@ -63,12 +63,16 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   tool schemas.
 
 ### Variable store daemon (separate small project, same repo or sibling)
-- ✘ Localhost-only background app: the single place variables live, so any app
-  crashing never loses data and several apps share one live store.
-- ✘ Line protocol over TCP (works identically on every OS):
-  `SET n v` / `GET n` / `DEL n` / `KEYS` / `LOG n` / `WATCH n` (pushes
-  `CHANGED n v` to subscribers — the thing a plain file cannot do).
-- ✘ Durability: append-only change log, replay on start.
+- ✔ Localhost-only background app (`DearMathDaemon`, std + sockets only): the
+  single place variables live, so any app crashing never loses data and
+  several apps share one live store. `--port` (default 48780) `--log <file>`.
+- ✔ Line protocol over TCP (works identically on every OS):
+  `PING` `SET n v` `GET n` `DEL n` `KEYS` `LOG n` `WATCH n` / `UNWATCH n`
+  (pushes `CHANGED n v` to subscribers), `QUIT`. Verified live incl. the
+  cross-connection push and DEL push.
+- ✔ Durability: append-only change log, replay on start (verified across a
+  daemon restart).
+- ✔ Multi-client: one thread per connection, mutex-guarded store.
 - ✘ DearMath plugs in as a second implementation of the store interface
   (in-proc vs socket client, one flag to switch).
 - ✘ Future, not core: bind beyond localhost to host it centrally; protocol stays
