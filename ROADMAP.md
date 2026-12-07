@@ -17,8 +17,14 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   (`m = [[1,2],[3,4]]`), with a grid-style popup editor for them.
 - ✔ Operators for vectors/matrices: +, -, scalar *, matmul, dot, det, tr
   (console layer; the scalar engine itself is untouched).
-- ✔ Unit tests for the variable store and matrix operations.
-- ✘ Vectors/matrices in the CLI (currently scalar-only there).
+- ✔ Extended matrix/vector functions: norm(v), cross(a,b), inv(m), eye(n),
+  solve(m, b) for linear systems, element(row, col, m) — Gauss-Jordan with
+  partial pivoting, singular matrices rejected with a message.
+- ✔ Complex numbers: `i = sqrt(-1)` in the console and CLI — `(3+4i)*(1-i)`,
+  `sqrt(-4) = 2i`, `exp(i*pi) = -1`, plus abs/arg/re/im/conj and complex
+  variables (`z = 3+4i`). Real results still print plain; plots stay real.
+- ✔ Unit tests for the variable store, matrix operations and the complex layer.
+- ✘ Vectors/matrices in the CLI (currently scalars + complex there).
 
 ### Analysis layer
 - ✔ Engine gains a second free variable `y` (evaluate(x, y)) for f(x, y) work.
@@ -28,8 +34,13 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ `:ode <f> x0 y0 x1 h` — solve y' = f(x, y) with RK4; result lands in `ans`
   and the trajectory is drawn as an orange curve on the Graph window.
 - ✔ Unit tests for all of the above (root, integral, derivative, RK4, engine y).
-- ✘ Symbolic results (return f'(x) or ∫f as a plottable expression, not a number).
-- ✘ Second-order ODEs and ODE systems (split into y1'=y2 style first-order pairs).
+- ✔ Symbolic derivative: `:diff <f>` (no x0) returns the simplified d/dx,
+  prints it and plots it — product/quotient/chain rules, 24 function rules,
+  constant folding; output re-parses to the same value (test-enforced).
+- ✔ Second-order ODE: `:ode2 <f(x,y,v)> x0 y0 v0 x1 h` (y'' = f as the
+  first-order pair y'=v, v'=f; fixed-step RK4, y and y' reported).
+- ✘ ODE systems beyond second order (y1' = y2 style chains) and symbolic
+  integrals (∫f as a plottable expression).
 - ✘ Adaptive step size (RK45) and stiffness handling for :ode.
 
 ### Variable store daemon (separate small project, same repo or sibling)
@@ -71,8 +82,8 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   refresh on click now).
 - ✔ First-run tiled layout: Graph right, Logs top-left, Console bottom-left
   (delete imgui.ini to get it back).
-- ✘ CI: run the unit-test build also for the Linux/gcc job (currently runs on
-  all matrix entries — verify it passes there).
+- ✔ CI runs the unit tests on all three OS jobs (ctest in every matrix entry;
+  all green).
 - ✘ Split expression engine into its own static lib target shared by app + tests
   (currently both compile the .cpp directly).
 - ✘ CI artifact upload of built binaries per OS.

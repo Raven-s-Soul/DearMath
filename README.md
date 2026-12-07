@@ -12,7 +12,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     - Supports operators `+ - * / % ^`, parentheses, implicit multiplication (`2pi`, `2(3+4)`),
       scientific notation (`1.5e3`), constants (`pi`, `e`, `tau`, `phi`) and functions
       (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`..., `exp`, `ln`, `log`, `log2`,
-      `sqrt`, `cbrt`, `abs`, `floor`, `ceil`, `round`, `sign`, `sec`, `csc`, `cot`, `pow`, `min`, `max`)
+      `sqrt`, `cbrt`, `abs`, `floor`, `ceil`, `round`, `sign`, `sec`, `csc`, `cot`, `pow`, `min`, `max`,
+      `re`, `im`, `conj`, `arg`)
 
 •  **Graph window** — plots y=f(x) with auto-scaled grid and axes, wheel zoom, drag pan,
     automatic Y fit (toggleable) and discontinuity detection for asymptotes
@@ -29,7 +30,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Variables window** — tracks every variable in one place: your assignments (`a = 1+2`, `v = [1,2,3]`, `m = [[1,2],[3,4]]`) and auto-generated ones (`ans`, tagged `(auto)`); click a row to edit scalars by expression or matrices with a cell grid, and every change is echoed to the Logs window
 
-•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivatives), `:ode -y 0 1 1 0.1` (ODE initial-value problem solved with RK4, solution curve drawn in orange on the Graph)
+•  **Vectors, matrices, complex numbers** — matrix literals and mixed math in the console (`v = [1,2,3]`, `m = [[1,2],[3,4]]`, `2*v`, `m*m`, `det(m)`), plus `norm`, `cross`, `inv`, `eye`, `solve(m, b)` for linear systems and `element(r, c, m)`; complex numbers with `i` (`(3+4i)*(1-i)`, `sqrt(-4) = 2i`, `exp(i*pi) = -1`, `abs(3+4i) = 5`) in both console and CLI
+
+•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f)
 
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```
