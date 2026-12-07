@@ -63,13 +63,13 @@ static void upgradeStaleIniLayout()
         version = buf;
         fclose(f);
     }
-    if (version.find("DearMathLayoutV2") != std::string::npos)
+    if (version.find("DearMathLayoutV3") != std::string::npos)
         return; // current version: keep the user's layout
     std::remove("imgui.ini");
     f = fopen("dearmath.layout", "wb");
     if (f != nullptr)
     {
-        fputs("DearMathLayoutV2\n", f);
+        fputs("DearMathLayoutV3\n", f);
         fclose(f);
     }
 }
@@ -243,18 +243,18 @@ void project::Update()
         layoutTried = true;
         if (!hasSavedDockLayout())
         {
-            // MATLAB-style tiling: Graph (figure area) left, Command
-            // (Console) in the middle, Workspace (Variables) and history
-            // (Logs) stacked on the right.
-            ImGuiID graphPane = 0, centerRest = 0, consolePane = 0, rightCol = 0,
-                    varsPane = 0, logsPane = 0;
-            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Left, 0.40f, &graphPane, &centerRest);
-            ImGui::DockBuilderSplitNode(centerRest, ImGuiDir_Right, 0.34f, &rightCol, &consolePane);
-            ImGui::DockBuilderSplitNode(rightCol, ImGuiDir_Up, 0.55f, &varsPane, &logsPane);
-            ImGui::DockBuilderDockWindow("Graph", graphPane);
-            ImGui::DockBuilderDockWindow("Console", consolePane);
+            // Three-column layout: Variables as a full-height vertical
+            // column on the left (many rows), Logs above the Console in the
+            // middle, Graph on the right.
+            ImGuiID varsPane = 0, rest = 0, graphPane = 0, centerCol = 0,
+                    logsPane = 0, consolePane = 0;
+            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Left, 0.24f, &varsPane, &rest);
+            ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, 0.48f, &graphPane, &centerCol);
+            ImGui::DockBuilderSplitNode(centerCol, ImGuiDir_Down, 0.42f, &consolePane, &logsPane);
             ImGui::DockBuilderDockWindow("Variables", varsPane);
+            ImGui::DockBuilderDockWindow("Graph", graphPane);
             ImGui::DockBuilderDockWindow("Logs", logsPane);
+            ImGui::DockBuilderDockWindow("Console", consolePane);
             ImGui::DockBuilderFinish(dockId);
         }
     }
