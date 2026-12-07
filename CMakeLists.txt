@@ -6,8 +6,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # set(CMAKE_CXX_EXTENSIONS OFF)
 # set(CMAKE_BUILD_TYPE "RelWithDebInfo")
 
-# Needed for tests
-set(CMAKE_CXX_COMPILER g++)
+# Needed for tests: prefer g++ when the caller did not pick a compiler and
+# g++ exists (the local MSYS2 workflow). CI passes an explicit compiler instead.
+if(NOT CMAKE_CXX_COMPILER)
+    find_program(DEARMATH_GXX NAMES g++ g++.exe)
+    if(DEARMATH_GXX)
+        set(CMAKE_CXX_COMPILER "${DEARMATH_GXX}")
+    endif()
+endif()
 
 # set(CMAKE_CXX_COMPILER cl) # Using Visual Studio
 

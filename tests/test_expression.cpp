@@ -2,6 +2,7 @@
 // Run through ctest, or directly: ./test_expression
 
 #include "../src/expression.h"
+#include "../src/vars.h"
 
 #include <cmath>
 #include <cstdio>
@@ -205,6 +206,45 @@ int main()
         else
         {
             std::printf("FAIL  vars shadowed constants\n");
+            ++failures;
+        }
+    }
+
+    // VarStore bookkeeping (the GUI's shared store: user vs generated vars).
+    {
+        VarStore st;
+        st.set("rate", 0.07, false);
+        st.set("ans", 14.0, true);
+        double got = 0.0;
+        bool found = st.get("rate", got);
+        if (found && got == 0.07 && !st.isGenerated("rate") && st.isGenerated("ans"))
+            std::printf("ok  varstore provenance tracking\n");
+        else
+        {
+            std::printf("FAIL  varstore provenance\n");
+            ++failures;
+        }
+
+        unsigned long long v1 = st.version();
+        st.set("tmp", 1.0, true);
+        bool bumped = st.version() != v1;
+        bool erased = st.erase("tmp");
+        bool missing = st.erase("nothing_here");
+        if (bumped && erased && !missing && st.contains("ans") && st.contains("rate"))
+            std::printf("ok  varstore version/erase/contains\n");
+        else
+        {
+            std::printf("FAIL  varstore ops\n");
+            ++failures;
+        }
+
+        // The store feeds the evaluator directly (console semantics).
+        math::Value v = math::evaluateExpression("ans + rate * 100", st.values());
+        if (v.ok && closeTo(v.number, 21.0))
+            std::printf("ok  varstore feeds evaluator\n");
+        else
+        {
+            std::printf("FAIL  varstore feeds evaluator (%s)\n", v.error.c_str());
             ++failures;
         }
     }

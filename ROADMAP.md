@@ -8,9 +8,10 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ Engine-level support: named variables resolve during compile
   (`compile(src, allowX, &vars, err)`), covered by unit tests.
 - ✔ CLI already uses it: `a = 1+2` then `a*3`, `:vars`, `:forget`.
-- ✘ Assignment in the GUI console: `a = 1 + 2*3` stores a named value usable in
-  later expressions and in `:plot` (e.g. `:plot a*x^2`).
-- ✘ Variables window (side panel): lists name + value; click a variable to open
+- ✔ Assignment in the GUI console: `a = 1 + 2*3` stores a named value usable in
+  later expressions and in `:plot` (e.g. `:plot a*x^2`). Each plain evaluation
+  also lands in the auto variable `ans` (marked `(auto)` everywhere).
+- ✔ Variables window (side panel): lists name + value; click a variable to open
   a small popup editor; every edit is echoed to the Logs window.
 - ✘ Types beyond scalars: vectors (`v = [1, 2, 3]`) and matrices
   (`m = [[1,2],[3,4]]`), with a grid-style popup editor for them.

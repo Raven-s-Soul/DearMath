@@ -1,6 +1,7 @@
 #include "expression.h"
 
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -515,7 +516,7 @@ private:
 double evalNode(const Node &n, double x, bool &ok)
 {
     if (!ok)
-        return 0.0 / 0.0;
+        return std::numeric_limits<double>::quiet_NaN();
 
     switch (n.kind)
     {
@@ -552,7 +553,7 @@ double evalNode(const Node &n, double x, bool &ok)
     }
     }
     ok = false;
-    return 0.0 / 0.0;
+    return std::numeric_limits<double>::quiet_NaN();
 }
 
 } // anonymous namespace
@@ -597,7 +598,7 @@ double Expression::evaluate(double x, bool &ok) const
 {
     ok = root_ != nullptr;
     if (!root_)
-        return 0.0 / 0.0;
+        return std::numeric_limits<double>::quiet_NaN();
     return evalNode(*root_, x, ok);
 }
 

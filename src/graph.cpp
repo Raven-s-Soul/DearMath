@@ -1,15 +1,27 @@
 #include "graph.h"
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
+
+bool Graph::compileNow()
+{
+    compiled_.clear();
+    compileError_.clear();
+    if (exprText_.empty())
+        return true;
+    if (!compiled_.compile(exprText_, true,
+                           vars_ ? &vars_->values() : nullptr, compileError_))
+        return false;
+    varsVersion_ = vars_ ? vars_->version() : 0;
+    return true;
+}
 
 bool Graph::setExpression(const std::string &expr, std::string &error)
 {
     exprText_ = expr;
     inputDirty_ = true;
-    compiled_.clear();
-    compileError_.clear();
-    if (!compiled_.compile(expr, true, compileError_))
+    if (!compileNow())
     {
         error = compileError_;
         return false;
@@ -54,6 +66,11 @@ void Graph::draw(bool *p_open)
 
     drawMenu();
 
+    // Variable edits re-bake values at compile time: silently recompile
+    // whenever the shared store changed since our last compile.
+    if (vars_ && !exprText_.empty() && vars_->version() != varsVersion_)
+        compileNow();
+
     // Expression input; recompile on change (parsing is cheap).
     static char exprBuf[512];
     if (firstFrame_ || inputDirty_)
@@ -70,9 +87,7 @@ void Graph::draw(bool *p_open)
     if (ImGui::InputText("##expr", exprBuf, sizeof(exprBuf)))
     {
         exprText_ = exprBuf;
-        compiled_.clear();
-        compileError_.clear();
-        compiled_.compile(exprText_, true, compileError_);
+        compileNow();
     }
     ImGui::PopItemWidth();
 
@@ -176,7 +191,7 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
         // Optional Y auto-fit from the visible samples.
         if (autoFitY_ && compiled_.isValid())
         {
-            double lo = 0.0 / 0.0, hi = 0.0 / 0.0;
+            double lo = std::numeric_limits<double>::quiet_NaN(), hi = std::numeric_limits<double>::quiet_NaN();
             for (double s : samples_)
             {
                 if (!std::isfinite(s))

@@ -23,13 +23,29 @@ std::string trim(const std::string &s)
     return s.substr(b, e - b + 1);
 }
 
+bool isName(const std::string &s)
+{
+    if (s.empty() || !(isalpha((unsigned char)s[0]) || s[0] == '_'))
+        return false;
+    for (char c : s)
+        if (!(isalnum((unsigned char)c) || c == '_'))
+            return false;
+    return true;
+}
+
+// Names owned by the engine: assigning to them would only shadow confusingly.
+bool isReservedName(const std::string &s)
+{
+    return s == "x" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+}
+
 } // anonymous namespace
 
 //
 //* Console
 //
 
-void Console::commandEnter(Graph &graph, bool &showGraph)
+void Console::commandEnter(Graph &graph, bool &showGraph, VarStore &vars)
 {
     //? Enter pressed and window focused
     std::string input = trim(text);
@@ -58,13 +74,20 @@ void Console::commandEnter(Graph &graph, bool &showGraph)
 
     //! Command analysis
     if (input[0] == ':')
-        handleCommand(input, graph, showGraph);
+        handleCommand(input, graph, showGraph, vars);
+    else if (tryAssignment(input, vars))
+    {
+        // Assignment: tryAssignment already echoed the outcome.
+    }
     else
     {
-        math::Value v = math::evaluateExpression(input);
+        math::Value v = math::evaluateExpression(input, vars.values());
         std::string out(ANSWERS);
         if (v.ok)
         {
+            // Every plain evaluation also lands in the generated 'ans'
+            // variable, so the latest result is always reusable.
+            vars.set("ans", v.number, true);
             out += "= " + math::formatNumber(v.number) + " \n";
             logger.log(out, colResult);
         }
@@ -76,7 +99,39 @@ void Console::commandEnter(Graph &graph, bool &showGraph)
     }
 }
 
-void Console::handleCommand(const std::string &input, Graph &graph, bool &showGraph)
+bool Console::tryAssignment(const std::string &input, VarStore &vars)
+{
+    size_t eq = input.find('=');
+    if (eq == std::string::npos)
+        return false;
+
+    std::string name = trim(input.substr(0, eq));
+    if (name.empty() || !isName(name))
+        return false; // left side is not a name: let the evaluator try
+
+    std::string out(ANSWERS);
+    if (isReservedName(name))
+    {
+        out += "'" + name + "' is reserved and cannot be assigned \n";
+        logger.log(out, colError);
+        return true;
+    }
+
+    math::Value v = math::evaluateExpression(trim(input.substr(eq + 1)), vars.values());
+    if (!v.ok)
+    {
+        out += v.error + " \n";
+        logger.log(out, colError);
+        return true;
+    }
+
+    vars.set(name, v.number, false);
+    out += name + " = " + math::formatNumber(v.number) + "  (stored) \n";
+    logger.log(out, colInfo);
+    return true;
+}
+
+void Console::handleCommand(const std::string &input, Graph &graph, bool &showGraph, VarStore &vars)
 {
     std::istringstream iss(input);
     std::string cmd;
@@ -90,8 +145,12 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
     {
         out.clear();
         logger.log(out + "Type an expression to evaluate it (e.g. 2+3*sin(pi/4)). \n", colInfo);
+        logger.log(out + "Assign a variable:  a = 1 + 2*3  (reusable later) \n", colInfo);
+        logger.log(out + "Each result is also stored in the auto variable 'ans' \n", colInfo);
         logger.log(out + ":help            show this help \n", colInfo);
         logger.log(out + ":clear           clear the log panel \n", colInfo);
+        logger.log(out + ":vars            list all variables \n", colInfo);
+        logger.log(out + ":forget <name>   delete a variable ('all' to clear) \n", colInfo);
         logger.log(out + ":plot <expr>     plot y = <expr> with variable x \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
@@ -102,6 +161,53 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.clearLogs();
         out += "Log cleared \n";
         logger.log(out, colInfo);
+        return;
+    }
+
+    if (cmd == ":vars")
+    {
+        if (vars.size() == 0)
+        {
+            out += "No variables stored (assign with: a = 1+2) \n";
+            logger.log(out, colInfo);
+            return;
+        }
+        for (const auto &kv : vars.values())
+        {
+            std::string line = "  " + kv.first + " = " + math::formatNumber(kv.second);
+            if (vars.isGenerated(kv.first))
+                line += "  (auto)";
+            logger.log(line + " \n", colInfo);
+        }
+        return;
+    }
+
+    if (cmd == ":forget")
+    {
+        std::string name;
+        iss >> name;
+        if (name.empty())
+        {
+            out += "Usage: :forget <name>  ('all' to clear the store) \n";
+            logger.log(out, colError);
+            return;
+        }
+        if (name == "all")
+        {
+            vars.clear();
+            out += "All variables deleted \n";
+            logger.log(out, colInfo);
+        }
+        else if (!vars.erase(name))
+        {
+            out += "No variable named '" + name + "' \n";
+            logger.log(out, colError);
+        }
+        else
+        {
+            out += "Deleted " + name + " \n";
+            logger.log(out, colInfo);
+        }
         return;
     }
 
@@ -193,7 +299,7 @@ int Console::TextEditCallback(ImGuiInputTextCallbackData *data)
     return 0;
 }
 
-void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph)
+void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &vars)
 {
     static bool log = true;
 
@@ -211,7 +317,7 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph)
     if (ImGui::IsWindowFocused())
     {
         if (ImGui::IsKeyReleased(ImGuiKey_Enter) || ImGui::IsKeyReleased(ImGuiKey_KeypadEnter))
-            commandEnter(graph, showGraph);
+            commandEnter(graph, showGraph, vars);
     }
 
     //*

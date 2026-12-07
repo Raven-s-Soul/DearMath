@@ -27,6 +27,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Event-driven render loop** — sleeps when idle (no CPU burn), refreshes on any event, including clicks in detached viewport windows
 
+•  **Variables window** — tracks every variable in one place: your assignments (`a = 1+2`) and auto-generated ones (`ans`, tagged `(auto)`); click a row to edit it with an expression, and every change is echoed to the Logs window
+
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```
     DearMathCLI "2+3*4"          # one-shot: prints 14

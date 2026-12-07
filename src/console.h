@@ -4,6 +4,7 @@
 #include "components.h"
 #include "graph.h"
 #include "logger.h"
+#include "vars.h"
 #include <string>
 #include <vector>
 
@@ -21,9 +22,16 @@ public:
     }
 
     // graph + showGraph let console commands (:plot, :range) drive the Graph window.
-    void draw(bool &isLoggerOn, Graph &graph, bool &showGraph);
+    // vars is the shared variable store, also shown by the Variables window.
+    void draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &vars);
 
     Logger getLogger()
+    {
+        return logger;
+    }
+
+    // Direct access for other windows that want to echo into the same log.
+    Logger &loggerRef()
     {
         return logger;
     }
@@ -36,6 +44,9 @@ private:
     std::vector<std::string> history;
     int historyPos = -1; // -1: fresh line, 0..history.size()-1 browsing history.
 
-    void commandEnter(Graph &graph, bool &showGraph);
-    void handleCommand(const std::string &input, Graph &graph, bool &showGraph);
+    void commandEnter(Graph &graph, bool &showGraph, VarStore &vars);
+    void handleCommand(const std::string &input, Graph &graph, bool &showGraph, VarStore &vars);
+    // "a = 1+2" style assignment; returns true when the line was an assignment
+    // (logged either way), false when it should go to the evaluator instead.
+    bool tryAssignment(const std::string &input, VarStore &vars);
 };

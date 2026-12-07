@@ -2,6 +2,7 @@
 
 #include "imgui.h"
 #include "expression.h"
+#include "vars.h"
 
 #include <string>
 #include <vector>
@@ -26,6 +27,10 @@ public:
         autoFitY_ = false;
     }
 
+    // Point at the shared variable store: values used by the plotted
+    // expression are re-baked automatically whenever the store changes.
+    void setVarStore(VarStore *store) { vars_ = store; }
+
     const std::string &expressionText() const { return exprText_; }
 
 private:
@@ -33,12 +38,17 @@ private:
     void drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize);
     void handleInteraction(const ImVec2 &canvasPos, const ImVec2 &canvasSize);
     void resetView();
+    // Recompile exprText_ with the current variable values baked in.
+    bool compileNow();
     static double niceStep(double range, int targetLines);
 
     std::string exprText_;
     math::Expression compiled_;
     std::string compileError_;
     bool inputDirty_ = false;
+
+    VarStore *vars_ = nullptr;
+    unsigned long long varsVersion_ = 0; // store version at last compile
 
     // View window in graph coordinates.
     double xMin_ = -10.0, xMax_ = 10.0;

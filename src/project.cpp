@@ -43,6 +43,24 @@ static bool hasSavedDockLayout()
     return content.find("[Docking][Data]") != std::string::npos;
 }
 
+// One-shot layout upgrade: drop a stored layout that predates the Variables
+// window so the new tiled default (which includes Variables) is rebuilt.
+// Remove this once the window set settles down.
+static void upgradeStaleIniLayout()
+{
+    FILE *f = fopen("imgui.ini", "rb");
+    if (f == nullptr)
+        return;
+    std::string content;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+        content.append(buf, n);
+    fclose(f);
+    if (content.find("[Window][Variables]") == std::string::npos)
+        std::remove("imgui.ini");
+}
+
 int main()
 {
     glfwSetErrorCallback(glfw_error_callback);
@@ -76,6 +94,10 @@ int main()
     GLFWwindow *window = glfwCreateWindow(1280, 720, "DearMath", nullptr, nullptr);
     if (window == nullptr)
         return 1;
+
+    // Drop layouts saved before the Variables window existed so the new
+    // default tiling gets rebuilt exactly once.
+    upgradeStaleIniLayout();
 
     // Set the GLFW key and mouse position callbacks
     glfwSetKeyCallback(window, keyCallback);
@@ -199,19 +221,22 @@ void project::Update()
 {
     ImGuiID dockId = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
 
-    // First run (no dock layout stored yet): tile the three main windows with
-    // no gaps — Graph on the right side, Logs top-left, Console bottom-left.
+    // First run (no dock layout stored yet): tile the main windows with
+    // no gaps — Graph on the right, Variables top-left, Logs mid-left,
+    // Console bottom-left.
     static bool layoutTried = false;
     if (!layoutTried)
     {
         layoutTried = true;
         if (!hasSavedDockLayout())
         {
-            ImGuiID left = 0, right = 0, upperLeft = 0, lowerLeft = 0;
+            ImGuiID left = 0, right = 0, upperLeft = 0, lowerLeft = 0, varsPane = 0, logsPane = 0;
             ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Right, 0.45f, &right, &left);
             ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, &lowerLeft, &upperLeft);
+            ImGui::DockBuilderSplitNode(upperLeft, ImGuiDir_Up, 0.45f, &varsPane, &logsPane);
             ImGui::DockBuilderDockWindow("Graph", right);
-            ImGui::DockBuilderDockWindow("Logs", upperLeft);
+            ImGui::DockBuilderDockWindow("Variables", varsPane);
+            ImGui::DockBuilderDockWindow("Logs", logsPane);
             ImGui::DockBuilderDockWindow("Console", lowerLeft);
             ImGui::DockBuilderFinish(dockId);
         }
@@ -221,22 +246,31 @@ void project::Update()
     static bool isLoggerOn = true;
     static bool isAboutOn = false;
     static bool isGraphOn = true;
+    static bool isVariablesOn = true;
 
-    MenuBar(isConsoleOn, isLoggerOn, isAboutOn, isGraphOn);
+    MenuBar(isConsoleOn, isLoggerOn, isAboutOn, isGraphOn, isVariablesOn);
 
     if (isAboutOn)
     {
         About(isAboutOn);
     }
 
+    // One shared variable store behind every window.
+    graph.setVarStore(&vars);
+
     if (isGraphOn)
     {
         graph.draw(&isGraphOn);
     }
 
+    if (isVariablesOn)
+    {
+        variables.draw(vars, console.loggerRef(), &isVariablesOn);
+    }
+
     if (isConsoleOn)
     {
-        console.draw(isLoggerOn, graph, isGraphOn);
+        console.draw(isLoggerOn, graph, isGraphOn, vars);
     }
 
 }

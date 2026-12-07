@@ -12,6 +12,9 @@ add_executable(${PROJECT_NAME}
     expression.h
     logger.cpp
     logger.h
+    vars.h
+    variables.cpp
+    variables.h
 )
 
 # ! Platform-specific configuration

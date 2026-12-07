@@ -8,6 +8,7 @@
 #include <thread>
 #include "console.h"
 #include "graph.h"
+#include "variables.h"
 
 // Global variable to track whether rendering should occur
 #define FramesNext 10 // 1/6 s
@@ -29,6 +30,8 @@ private:
     ImVec4 clear_color;
     Console console;
     Graph graph;
+    VarStore vars;             // shared variable store (console + graph + window)
+    VariablesWindow variables; // the Variables window itself
 
 public:
     void Init(GLFWwindow *window, const char *glsl_version);
