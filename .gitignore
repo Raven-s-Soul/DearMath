@@ -143,3 +143,6 @@ imgui.ini
 imgui_log.txt
 ConsoleLog.txt
 .vscode/settings.json
+b.log
+build_log.txt
+test_d.log
