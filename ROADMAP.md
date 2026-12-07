@@ -1,0 +1,56 @@
+# DearMath — Roadmap
+
+Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not started.
+
+## Planned features
+
+### Variables (next big one)
+- ✘ Assignment in the console: `a = 1 + 2*3` stores a named value usable in
+  later expressions and in `:plot` (e.g. `:plot a*x^2`).
+- ✘ Variables window (side panel): lists name + value; click a variable to open
+  a small popup editor; every edit is echoed to the Logs window.
+- ✘ Types beyond scalars: vectors (`v = [1, 2, 3]`) and matrices
+  (`m = [[1,2],[3,4]]`), with a grid-style popup editor for them.
+- ✘ Operators for vectors/matrices: +, scalar *, dot product, matmul, determinant.
+- ✘ Unit tests for the variable store and matrix operations.
+
+### Multiple graphs
+- ✘ Several graphs open at once, each with its own expression, view range and color.
+- ✘ Open a new graph from anywhere:
+  - click an expression line in the Logs/Console,
+  - `:plot` again to add, `:plot <name> <expr>` to target a named graph,
+  - click a variable to plot a vector/matrix directly.
+- ✘ Graph tabs or a small graph list in the Graph window menu.
+- ✘ Legend showing which color is which expression.
+
+### Console / UX
+- ✘ Tab-completion for functions, constants and variable names.
+- ✘ History search (Ctrl+R style) instead of plain Up/Down.
+- ✘ `:vars`, `:unset <name>`, `:save` / `:load` session.
+- ✘ Multi-line input for matrix literals.
+
+### Graph window
+- ✘ Break detection tuning: tan(x)/1/x can still draw near-vertical connectors
+  at extreme zoom.
+- ✘ Ticks with smart labels (pi/2, pi... on trig zoom).
+- ✘ Optional derivative curve f'(x) as a second, dimmer line.
+- ✘ Export plot as PNG (framebuffer readback).
+
+## Engineering / hygiene
+- ✔ Event-driven render loop (sleeps when idle; detached multi-viewport windows
+  refresh on click now).
+- ✔ First-run tiled layout: Graph right, Logs top-left, Console bottom-left
+  (delete imgui.ini to get it back).
+- ✘ CI: run the unit-test build also for the Linux/gcc job (currently runs on
+  all matrix entries — verify it passes there).
+- ✘ Split expression engine into its own static lib target shared by app + tests
+  (currently both compile the .cpp directly).
+- ✘ CI artifact upload of built binaries per OS.
+- ✘ Optional: imgui.ini under version control? No — keep out (user layout).
+
+## Known small issues
+- `imgui.ini` layout resets if you never close the app through the window
+  (settings save happens on clean exit only).
+- Busy CPU is gone at idle, but active bursts still render at 60 fps even if
+  all windows are detached viewports.
+- Console `text[256]` truncates very long expressions silently.

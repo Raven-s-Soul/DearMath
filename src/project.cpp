@@ -1,6 +1,7 @@
 #include "project.h"
 #include "console.h"
 #include <stdio.h>
+#include "imgui_internal.h" // DockBuilder: first-run tiled layout (semi-internal API)
 #define GL_SILENCE_DEPRECATION
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
@@ -21,6 +22,25 @@
 static void glfw_error_callback(int error, const char *description)
 {
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
+}
+
+// True when imgui.ini already stores a dock layout ([DockNode] sections).
+// Used to build the default tiled layout only on the very first run.
+static bool hasSavedDockLayout()
+{
+    const char *ini = ImGui::GetIO().IniFilename;
+    if (ini == nullptr)
+        return false;
+    FILE *f = fopen(ini, "rb");
+    if (f == nullptr)
+        return false;
+    std::string content;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+        content.append(buf, n);
+    fclose(f);
+    return content.find("[DockNode]") != std::string::npos;
 }
 
 int main()
@@ -77,44 +97,41 @@ int main()
     EMSCRIPTEN_MAINLOOP_BEGIN
 #else
 
-    //* FPS Lock variables
+    //* Adaptive frame loop: instead of busy-waiting at 60 fps, sleep on
+    // glfwWaitEventsTimeout when idle and render whenever the OS wakes us.
+    // Key point for multi-viewports: our custom callbacks are only registered
+    // on the MAIN window, so clicks in detached windows never refresh anything.
+    // Rendering one frame per event wake-up makes detached windows responsive.
     auto last_time = std::chrono::steady_clock::now();
     const int target_fps = 60;
     const double target_frame_duration = 1.0 / target_fps;
 
     while (!glfwWindowShouldClose(window))
     {
-
-        //* FPS Lock
-        // Calculate elapsed time
-        auto now = std::chrono::steady_clock::now();
-        std::chrono::duration<double> elapsed = now - last_time;
-
-        // Wait until target frame duration is reached
-        while (elapsed.count() < target_frame_duration)
+        if (framesToRender <= 0)
         {
-            // Busy wait or yield to allow other threads to run
-            std::this_thread::yield();
-
-            // Recalculate elapsed time
-            now = std::chrono::steady_clock::now();
-            elapsed = now - last_time;
+            // Idle: block until any event on any window; the timeout heartbeat
+            // keeps animations finishing and the log clock ticking at ~5 fps.
+            glfwWaitEventsTimeout(0.2);
+            framesToRender = 1; // the wake-up event itself always deserves a frame
+        }
+        else
+        {
+            // Active burst (FramesNext frames): pace at target fps.
+            auto now = std::chrono::steady_clock::now();
+            std::chrono::duration<double> elapsed = now - last_time;
+            if (elapsed.count() < target_frame_duration)
+                std::this_thread::sleep_for(std::chrono::duration<double>(target_frame_duration - elapsed.count()));
+            last_time = std::chrono::steady_clock::now();
+            framesToRender--;
         }
 
-        // Update last_time for next frame
-        last_time = now;
-
-#endif
-
-    glfwPollEvents();
-    if (framesToRender > 0)
-    {
+        glfwPollEvents();
         gui.newFrame();
         gui.Update();
         gui.Render(window);
-        framesToRender--;
     }
-}
+#endif
 #ifdef __EMSCRIPTEN__
 EMSCRIPTEN_MAINLOOP_END;
 #endif
@@ -143,6 +160,13 @@ void project::Init(GLFWwindow *window, const char *glsl_version)
 
     // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
     ImGuiStyle &style = ImGui::GetStyle();
+
+    // Compact spacing: squeeze the most usable area out of every window.
+    style.WindowPadding = ImVec2(6.0f, 6.0f);
+    style.FramePadding = ImVec2(4.0f, 3.0f);
+    style.ItemSpacing = ImVec2(6.0f, 4.0f);
+    style.ItemInnerSpacing = ImVec2(4.0f, 3.0f);
+    style.ScrollbarSize = 12.0f;
     if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
     {
         style.WindowRounding = 0.0f;
@@ -173,7 +197,25 @@ void project::Init(GLFWwindow *window, const char *glsl_version)
 
 void project::Update()
 {
-    ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
+    ImGuiID dockId = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
+
+    // First run (no dock layout stored yet): tile the three main windows with
+    // no gaps — Graph on the right side, Logs top-left, Console bottom-left.
+    static bool layoutTried = false;
+    if (!layoutTried)
+    {
+        layoutTried = true;
+        if (!hasSavedDockLayout())
+        {
+            ImGuiID left = 0, right = 0, upperLeft = 0, lowerLeft = 0;
+            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Right, 0.45f, &right, &left);
+            ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, &lowerLeft, &upperLeft);
+            ImGui::DockBuilderDockWindow("Graph", right);
+            ImGui::DockBuilderDockWindow("Logs", upperLeft);
+            ImGui::DockBuilderDockWindow("Console", lowerLeft);
+            ImGui::DockBuilderFinish(dockId);
+        }
+    }
 
     static bool isConsoleOn = true;
     static bool isLoggerOn = true;

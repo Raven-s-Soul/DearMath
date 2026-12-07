@@ -1,7 +1,7 @@
 # DearMath
 [![Build Status](https://github.com/Raven-s-Soul/DearMath/actions/workflows/main.yaml/badge.svg)](https://github.com/Raven-s-Soul/DearMath/actions?workflow=Build)
 
-A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut/imgui), [GLFW](https://www.glfw.org) and [OpenGL](https://en.wikipedia.org/wiki/OpenGL).
+A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut/imgui), [GLFW](https://www.glfw.org) and [OpenGL](https://en.wikipedia.org/wiki/OpenGL). Planned features are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Features:
 •  **Console window** — type an expression to evaluate it, or use commands:
@@ -19,7 +19,13 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Logger window** — colored output log, copy-to-clipboard and save-to-file
 
+•  **Sane default layout** — first run tiles the windows with no gaps:
+    Graph on the right, Logs top-left, Console bottom-left. Everything is
+    dockable/undockable; delete `imgui.ini` to restore the default layout.
+
 •  **Multi-Viewports** ([ImGui docking/multi-viewport](https://github.com/ocornut/imgui/wiki/Multi-Viewports)) — windows can be undocked to their own OS windows
+
+•  **Event-driven render loop** — sleeps when idle (no CPU burn), refreshes on any event, including clicks in detached viewport windows
 
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 
