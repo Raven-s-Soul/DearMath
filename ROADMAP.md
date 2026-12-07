@@ -96,8 +96,9 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 ## Engineering / hygiene
 - ✔ Event-driven render loop (sleeps when idle; detached multi-viewport windows
   refresh on click now).
-- ✔ First-run tiled layout: Graph right, Logs top-left, Console bottom-left
-  (delete imgui.ini to get it back).
+- ✔ First-run tiled layout (V2, MATLAB-style): Graph left, Command console
+  center, Variables (workspace) top-right, Logs bottom-right. Delete
+  imgui.ini (or bump the DearMathLayout marker) to get it back.
 - ✔ CI runs the unit tests on all three OS jobs (ctest in every matrix entry;
   all green).
 - ✘ Split expression engine into its own static lib target shared by app + tests

@@ -43,22 +43,35 @@ static bool hasSavedDockLayout()
     return content.find("[Docking][Data]") != std::string::npos;
 }
 
-// One-shot layout upgrade: drop a stored layout that predates the Variables
-// window so the new tiled default (which includes Variables) is rebuilt.
-// Remove this once the window set settles down.
+// One-shot layout upgrades: a side file "dearmath.layout" stores the
+// version of the default tiling the current imgui.ini was built against.
+// When it disagrees (or is missing), the stored layout predates the current
+// default and gets dropped so the default is rebuilt exactly once.
+// Bump the version string when the default layout changes; remove this
+// pair once the window set settles down. (A marker inside imgui.ini itself
+// does not work: ImGui rewrites the whole file and drops unknown sections
+// that were not loaded at CreateContext time.)
 static void upgradeStaleIniLayout()
 {
-    FILE *f = fopen("imgui.ini", "rb");
-    if (f == nullptr)
-        return;
-    std::string content;
-    char buf[4096];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
-        content.append(buf, n);
-    fclose(f);
-    if (content.find("[Window][Variables]") == std::string::npos)
-        std::remove("imgui.ini");
+    FILE *f = fopen("dearmath.layout", "rb");
+    std::string version;
+    if (f != nullptr)
+    {
+        char buf[128];
+        size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+        buf[n] = 0;
+        version = buf;
+        fclose(f);
+    }
+    if (version.find("DearMathLayoutV2") != std::string::npos)
+        return; // current version: keep the user's layout
+    std::remove("imgui.ini");
+    f = fopen("dearmath.layout", "wb");
+    if (f != nullptr)
+    {
+        fputs("DearMathLayoutV2\n", f);
+        fclose(f);
+    }
 }
 
 int main()
@@ -95,8 +108,8 @@ int main()
     if (window == nullptr)
         return 1;
 
-    // Drop layouts saved before the Variables window existed so the new
-    // default tiling gets rebuilt exactly once.
+    // Drop layouts saved before the current default tiling so it gets
+    // rebuilt exactly once (tracked via the dearmath.layout side file).
     upgradeStaleIniLayout();
 
     // Set the GLFW key and mouse position callbacks
@@ -230,14 +243,18 @@ void project::Update()
         layoutTried = true;
         if (!hasSavedDockLayout())
         {
-            ImGuiID left = 0, right = 0, upperLeft = 0, lowerLeft = 0, varsPane = 0, logsPane = 0;
-            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Right, 0.45f, &right, &left);
-            ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, &lowerLeft, &upperLeft);
-            ImGui::DockBuilderSplitNode(upperLeft, ImGuiDir_Up, 0.45f, &varsPane, &logsPane);
-            ImGui::DockBuilderDockWindow("Graph", right);
+            // MATLAB-style tiling: Graph (figure area) left, Command
+            // (Console) in the middle, Workspace (Variables) and history
+            // (Logs) stacked on the right.
+            ImGuiID graphPane = 0, centerRest = 0, consolePane = 0, rightCol = 0,
+                    varsPane = 0, logsPane = 0;
+            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Left, 0.40f, &graphPane, &centerRest);
+            ImGui::DockBuilderSplitNode(centerRest, ImGuiDir_Right, 0.34f, &rightCol, &consolePane);
+            ImGui::DockBuilderSplitNode(rightCol, ImGuiDir_Up, 0.55f, &varsPane, &logsPane);
+            ImGui::DockBuilderDockWindow("Graph", graphPane);
+            ImGui::DockBuilderDockWindow("Console", consolePane);
             ImGui::DockBuilderDockWindow("Variables", varsPane);
             ImGui::DockBuilderDockWindow("Logs", logsPane);
-            ImGui::DockBuilderDockWindow("Console", lowerLeft);
             ImGui::DockBuilderFinish(dockId);
         }
     }
