@@ -12,6 +12,11 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#ifndef NOMINMAX
+// windef.h (pulled in by winsock2.h) defines min/max macros that poison
+// std::min/std::max in every TU including this header (MSVC C2589).
+#define NOMINMAX
+#endif
 #include <winsock2.h>
 using dm_socket_t = SOCKET;
 #else
