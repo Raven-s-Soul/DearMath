@@ -7,6 +7,8 @@
 #include "expression.h"
 
 #include <algorithm>
+#include <fstream>
+#include <iomanip>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -281,6 +283,10 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
         logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
+        logger.log(out + ":steps <f>       evaluation trace, one line per rule \n", colInfo);
+        logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
+        logger.log(out + ":solvesteps <f> a b   bisection, one line per iteration \n", colInfo);
+        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
 
         logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
         logger.log(out + ":daemon <port>|off|shutdown   share variables with a DearMathDaemon \n", colInfo);
@@ -611,6 +617,101 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         return;
     }
 
+    if (cmd == ":save" || cmd == ":load")
+    {
+        std::string path = trim(input.substr(cmd.size()));
+        if (path.empty())
+        {
+            out += "Usage: :save <file>  /  :load <file>   (session variables) \n";
+            logger.log(out, colError);
+            return;
+        }
+        if (cmd == ":save")
+        {
+            std::ofstream f(path);
+            if (!f)
+            {
+                out += "cannot open " + path + " for writing \n";
+                logger.log(out, colError);
+                return;
+            }
+            f << std::setprecision(17);
+            size_t n = 0;
+            for (const auto &kv : vars.all())
+            {
+                const auto &e = kv.second;
+                if (e.kind == VarStore::Kind::Scalar)
+                    f << "s " << kv.first << " " << e.value << "\n";
+                else if (e.kind == VarStore::Kind::Complex)
+                    f << "c " << kv.first << " " << e.cvalue.real() << " "
+                      << e.cvalue.imag() << "\n";
+                else
+                {
+                    f << "m " << kv.first << " " << e.matrix.rows << " "
+                      << e.matrix.cols;
+                    for (double v : e.matrix.d)
+                        f << " " << v;
+                    f << "\n";
+                }
+                ++n;
+            }
+            out += "saved " + std::to_string(n) + " variables to " + path + " \n";
+            logger.log(out, colResult);
+            return;
+        }
+
+        std::ifstream f(path);
+        if (!f)
+        {
+            out += "cannot open " + path + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        std::string tag;
+        std::string name;
+        size_t n = 0;
+        while (f >> tag >> name)
+        {
+            if (tag == "s")
+            {
+                double v = 0.0;
+                if (!(f >> v))
+                    break;
+                vars.set(name, v, false);
+            }
+            else if (tag == "c")
+            {
+                double re = 0.0, im = 0.0;
+                if (!(f >> re >> im))
+                    break;
+                vars.set(name, std::complex<double>(re, im), false);
+            }
+            else if (tag == "m")
+            {
+                int r = 0, k = 0;
+                math::Matrix mt;
+                if (!(f >> r >> k) || r <= 0 || k <= 0)
+                    break;
+                mt.rows = r;
+                mt.cols = k;
+                mt.d.resize(size_t(r) * size_t(k));
+                bool bad = false;
+                for (auto &v : mt.d)
+                    if (!(f >> v))
+                        bad = true;
+                if (bad)
+                    break;
+                vars.set(name, mt, false);
+            }
+            else
+                break; // unknown line: stop, keep what loaded so far
+            ++n;
+        }
+        out += "loaded " + std::to_string(n) + " variables from " + path + " \n";
+        logger.log(out, colResult);
+        return;
+    }
+
     if (cmd == ":solvesteps")
     {
         std::string expr;
@@ -905,9 +1006,9 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     std::vector<std::string> pool;
     if (!word.empty() && word[0] == ':')
     {
-        for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help", ":solvesteps",
-                                ":int", ":ode", ":ode2", ":plot", ":range", ":solve", ":steps",
-                                ":sys", ":tex", ":vars"})
+        for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
+                                ":int", ":load", ":ode", ":ode2", ":plot", ":range", ":save",
+                                ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else
