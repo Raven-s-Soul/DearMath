@@ -52,6 +52,8 @@ public:
     // Convenience wrappers.
     bool set(const std::string &name, const std::string &value, std::string &error);
     bool get(const std::string &name, std::string &value, std::string &error);
+    // Ask the daemon process to stop (SHUTDOWN); closes this connection.
+    bool shutdownDaemon(std::string &error);
     std::vector<std::string> keys(std::string &error);
 
 private:

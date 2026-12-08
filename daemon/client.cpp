@@ -197,4 +197,21 @@ std::vector<std::string> Client::keys(std::string &error)
     return out;
 }
 
+bool Client::shutdownDaemon(std::string &error)
+{
+    if (!sockOpen_)
+    {
+        error = "not connected";
+        return false;
+    }
+    Reply r = request("SHUTDOWN");
+    close();
+    if (!r.ok)
+    {
+        error = r.error.empty() ? "no response to SHUTDOWN" : r.error;
+        return false;
+    }
+    return true;
+}
+
 } // namespace dmd

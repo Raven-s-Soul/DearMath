@@ -10,6 +10,18 @@ namespace
 {
 const ImVec4 colEdit(0.40f, 0.80f, 1.00f, 1.0f); // variable change echo
 const ImVec4 colWarn(1.00f, 0.55f, 0.35f, 1.0f); // rejected edit
+const ImVec4 colAuto(0.60f, 0.62f, 0.66f, 1.0f);  // dimmed generated vars
+
+// Scalars keep their number in entry.value; only Complex entries fill
+// cvalue. Reading cvalue for a Scalar prints 0 — the old display bug.
+std::string valueText(const VarStore::Entry &e)
+{
+    if (e.kind == VarStore::Kind::Matrix)
+        return math::formatMatrix(e.matrix);
+    if (e.kind == VarStore::Kind::Complex)
+        return math::formatComplex(e.cvalue.real(), e.cvalue.imag());
+    return math::formatNumber(e.value);
+}
 } // anonymous namespace
 
 void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
@@ -45,14 +57,14 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
     {
         const std::string &name = rows[i].first;
         const VarStore::Entry &entry = rows[i].second;
-        std::string label = name + " = " +
-                            (entry.kind == VarStore::Kind::Matrix
-                                 ? math::formatMatrix(entry.matrix)
-                                 : math::formatComplex(entry.cvalue.real(), entry.cvalue.imag()));
-        if (store.isGenerated(name))
+        const bool generated = store.isGenerated(name);
+        std::string label = name + " = " + valueText(entry);
+        if (generated)
             label += "  (auto)";
 
         ImGui::PushID(static_cast<int>(i));
+        if (generated)
+            ImGui::PushStyleColor(ImGuiCol_Text, colAuto);
         if (ImGui::Selectable(label.c_str(), editName_ == name,
                               ImGuiSelectableFlags_SpanAllColumns))
         {
@@ -65,11 +77,12 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
             else
             {
                 editIsMatrix_ = false;
-                snprintf(editBuf_, sizeof(editBuf_), "%s",
-                         math::formatComplex(entry.cvalue.real(), entry.cvalue.imag()).c_str());
+                snprintf(editBuf_, sizeof(editBuf_), "%s", valueText(entry).c_str());
             }
             ImGui::OpenPopup("EditVar");
         }
+        if (generated)
+            ImGui::PopStyleColor();
         ImGui::PopID();
     }
 

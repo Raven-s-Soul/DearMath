@@ -12,6 +12,7 @@
 //   WATCH name        -> OK, later SET/DEL of that key pushes "CHANGED name v"
 //   UNWATCH name      -> OK
 //   QUIT              -> bye
+//   SHUTDOWN        -> stop the daemon process
 // Unknown -> ERR usage. Malformed -> ERR <reason>.
 //
 // Durability: every SET/DEL is appended to an append-only log file
@@ -171,6 +172,13 @@ void handleClient(socket_t client)
             std::string reply;
             if (cmd == "PING")
                 reply = "PONG\n";
+            else if (cmd == "SHUTDOWN")
+            {
+                // Stop the whole store process (any client may ask; this is
+                // a localhost single-user tool by design).
+                send(client, "SHUTTING DOWN\n", 15, 0);
+                std::exit(0);
+            }
             else if (cmd == "QUIT")
             {
                 send(client, "BYE\n", 4, 0);
@@ -260,7 +268,7 @@ void handleClient(socket_t client)
                 }
             }
             else
-                reply = "ERR unknown command (PING SET GET DEL KEYS LOG WATCH UNWATCH QUIT)\n";
+                reply = "ERR unknown command (PING SET GET DEL KEYS LOG WATCH UNWATCH QUIT SHUTDOWN)\n";
 
             send(client, reply.data(), (int)reply.size(), 0);
         }

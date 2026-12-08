@@ -257,7 +257,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
         logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
-        logger.log(out + ":daemon <port>|off   share variables with a DearMathDaemon \n", colInfo);
+        logger.log(out + ":daemon <port>|off|shutdown   share variables with a DearMathDaemon \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
     }
@@ -419,6 +419,24 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             daemon_.close();
             out += "Daemon store disconnected \n";
             logger.log(out, colInfo);
+        }
+        else if (arg == "shutdown")
+        {
+            std::string serr;
+            if (!daemon_.connected())
+                serr = "not connected to a daemon";
+            else if (!daemon_.shutdownDaemon(serr))
+            { /* serr set */ }
+            if (!serr.empty())
+            {
+                out += ":daemon shutdown: " + serr + " \n";
+                logger.log(out, colError);
+            }
+            else
+            {
+                out += "Daemon process stopped \n";
+                logger.log(out, colInfo);
+            }
         }
         else
         {

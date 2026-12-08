@@ -74,7 +74,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     so no app ever loses the store. Same machine, no auth, no remote bind.
     DearMath itself plugs in: `DearMathCLI --daemon 48780 ...` uses the
     daemon as its variable store, and the GUI console takes `:daemon
-    <port>` / `:daemon off` to mirror assignments live.
+    <port>` / `:daemon off` / `:daemon shutdown` to mirror assignments live
+    and stop the store process from inside the GUI.
 
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 

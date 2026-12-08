@@ -676,7 +676,7 @@ int main(int argc, char **argv)
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",
-    "commands": ["PING", "SET <name> <value>", "GET <name>", "DEL <name>", "KEYS", "LOG <name>", "WATCH <name>", "UNWATCH <name>", "QUIT"],
+    "commands": ["PING", "SET <name> <value>", "GET <name>", "DEL <name>", "KEYS", "LOG <name>", "WATCH <name>", "UNWATCH <name>", "QUIT", "SHUTDOWN"],
     "push": "CHANGED <name> [<value>] to watchers after SET/DEL"
   }
 })JSON"
