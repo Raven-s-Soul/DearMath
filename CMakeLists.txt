@@ -50,11 +50,21 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/external/CMakeLists.txt")
 endif()
 
 # !Dependencies
-# * https://www.glfw.org/docs/3.3/build_guide.html
-add_subdirectory(external/glfw)
+# The GUI stack (GLFW + ImGui + OpenGL) is only needed for the DearMath
+# window. CI tests the engine/CLI/daemon headless and configures with
+# -DDEARMATH_BUILD_GUI=OFF, which skips compiling all of that.
+option(DEARMATH_BUILD_GUI "Build the DearMath GUI window (ImGui/GLFW/OpenGL)" ON)
 
-# * Imgui
-add_subdirectory(external)
+if(DEARMATH_BUILD_GUI)
+    # * https://www.glfw.org/docs/3.3/build_guide.html
+    add_subdirectory(external/glfw)
+
+    # * Imgui
+    add_subdirectory(external)
+
+    # * OpenGL
+    find_package(OpenGL REQUIRED)
+endif()
 
 # * MicroTeX (vendored fork, imgui_bundle branch): LaTeX typesetting.
 # Static build, logging off; src/texmath.cpp provides a software graphics
@@ -72,20 +82,10 @@ file(GLOB DEARMATH_TEX_FONTS
     "${PROJECT_SOURCE_DIR}/external/microtex/res/tex-gyre/texgyredejavu-math.*")
 file(COPY ${DEARMATH_TEX_FONTS} DESTINATION ${PROJECT_BINARY_DIR}/fonts)
 
-# * OpenGL
-find_package(OpenGL REQUIRED)
-
-# pthread-win32 for pthread on windows
-# if(WIN32)
-# add_subdirectory(external/pthread-win32)
-# include_directories(external/pthreads-w32)
-# set(PTHREADS_W32_LIBRARY pthread-win32)
-# else()
-# find_package(Threads REQUIRED)
-# endif()
-
-# !Build
-add_subdirectory(src)
+# !Build (GUI only)
+if(DEARMATH_BUILD_GUI)
+    add_subdirectory(src)
+endif()
 
 # !CLI: same engine as the GUI, no ImGui/GLFW/OpenGL dependency
 add_executable(DearMathCLI
