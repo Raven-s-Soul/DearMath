@@ -82,7 +82,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 •  **DearMathDaemon** — localhost-only variable store (shared live state):
     ```
     DearMathDaemon                 # listens on 127.0.0.1:48780
-    PING / SET n v / GET n / DEL n / KEYS / LOG n / WATCH n / QUIT
+    PING / SET n v / GET n / DEL n / KEYS / LOG n / EXEC line / EXECPOLL
+    / LOGPOST x / LOGGET n / WATCH n / QUIT
     ```
     Line protocol over TCP, one command per line; `WATCH n` makes the
     daemon push `CHANGED n v` to subscribers whenever anyone sets/deletes
@@ -92,6 +93,14 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     daemon as its variable store, and the GUI console takes `:daemon
     <port>` / `:daemon off` / `:daemon shutdown` to mirror assignments live
     and stop the store process from inside the GUI.
+
+    And agents can type into the GUI console itself: launch the GUI with
+    `DEARMATH_DAEMON=<port>` (auto-connect) and then
+    `DearMathCLI --daemon <port> --exec ":plot sin(x)/x"` runs that line in
+    the human's console (echoed as `agent> ...`), while
+    `--exec <line> --logget 10` waits and prints the console's recent output
+    back. Same pipeline as human typing: assignments, evaluation, plots,
+    LaTeX, analysis, everything.
 
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 

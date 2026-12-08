@@ -9,6 +9,10 @@
 //   DEL name          -> OK | ERR no such key
 //   KEYS              -> KEYS name1 name2 ...   (empty line list when none)
 //   LOG name          -> LOG <line> ... repeated, then LOG END
+//   EXEC <line>       -> OK            (queue a console line for the connected GUI)
+//   EXECPOLL          -> LOG_BEGIN ... LOG_END (drain queued console lines)
+//   LOGPOST <escaped> -> OK            (GUI mirrors its log tail; \n escaped)
+//   LOGGET [n]        -> LOG_BEGIN ... LOG_END (last n mirrored log lines, default 20)
 //   WATCH name        -> OK, later SET/DEL of that key pushes "CHANGED name v"
 //   UNWATCH name      -> OK
 //   QUIT              -> bye
@@ -66,6 +70,39 @@ std::mutex g_storeMutex; // guards store, history and log file writes
 std::map<std::string, std::string> g_store;
 std::map<std::string, std::vector<std::string>> g_history; // key -> "SET v"/"DEL" lines
 std::string g_logPath = "dearmathd.log";
+
+// Console injection: agent-typed lines queued for the GUI console
+// (EXEC <line> to enqueue, EXECPOLL to drain). Kept out of the durable
+// store log: these are transient, the GUI echoes them into its own log.
+std::mutex g_execMutex;
+std::vector<std::string> g_execQueue;
+
+// Log tail mirror: the GUI pushes its recent console lines escaped onto one
+// line (LOGPOST <escaped>); agents read them back (LOGGET [n]).
+std::mutex g_logTailMutex;
+std::string g_logTailEscaped;
+
+std::string unescapeLines(const std::string &s)
+{
+    // Reverse of the GUI's escape: "\n" -> newline, "\\" -> backslash.
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        if (s[i] == '\\' && i + 1 < s.size())
+        {
+            char nch = s[++i];
+            if (nch == 'n')
+                out += '\n';
+            else if (nch == '\\')
+                out += '\\';
+            else
+                (out += '\\') += nch;
+        }
+        else
+            out += s[i];
+    }
+    return out;
+}
 
 std::mutex g_watchMutex; // guards watchers + their sockets
 // key -> sockets that subscribed to CHANGED for it
@@ -246,6 +283,60 @@ void handleClient(socket_t client)
                         reply += h + "\n";
                 reply += "LOG_END\n";
             }
+            else if (cmd.rfind("EXEC ", 0) == 0)
+            {
+                std::string lineToRun = cmd.size() > 5 ? trimTrailing(cmd.substr(5)) : "";
+                if (!lineToRun.empty())
+                {
+                    std::lock_guard<std::mutex> lk(g_execMutex);
+                    g_execQueue.push_back(lineToRun);
+                }
+                reply = "OK\n";
+            }
+            else if (cmd == "EXECPOLL")
+            {
+                std::vector<std::string> drained;
+                {
+                    std::lock_guard<std::mutex> lk(g_execMutex);
+                    drained.swap(g_execQueue);
+                }
+                reply = "LOG_BEGIN\n";
+                for (const auto &l : drained)
+                    reply += l + "\n";
+                reply += "LOG_END\n";
+            }
+            else if (cmd.rfind("LOGPOST ", 0) == 0)
+            {
+                std::lock_guard<std::mutex> lk(g_logTailMutex);
+                g_logTailEscaped = cmd.substr(8);
+                reply = "OK\n";
+            }
+            else if (cmd == "LOGGET" || cmd.rfind("LOGGET ", 0) == 0)
+            {
+                int want = 20;
+                if (cmd.size() > 7)
+                {
+                    int w = std::atoi(cmd.c_str() + 7);
+                    if (w > 0)
+                        want = w;
+                }
+                std::string all;
+                {
+                    std::lock_guard<std::mutex> lk(g_logTailMutex);
+                    all = unescapeLines(g_logTailEscaped);
+                }
+                std::vector<std::string> out;
+                std::istringstream iss(all);
+                std::string ln;
+                while (std::getline(iss, ln))
+                    if (!ln.empty())
+                        out.push_back(ln);
+                int start = (int)out.size() > want ? (int)out.size() - want : 0;
+                reply = "LOG_BEGIN\n";
+                for (int i = start; i < (int)out.size(); ++i)
+                    reply += out[i] + "\n";
+                reply += "LOG_END\n";
+            }
             else if (cmd.rfind("WATCH ", 0) == 0 || cmd.rfind("UNWATCH ", 0) == 0)
             {
                 bool watch = cmd[0] == 'W';
@@ -268,7 +359,7 @@ void handleClient(socket_t client)
                 }
             }
             else
-                reply = "ERR unknown command (PING SET GET DEL KEYS LOG WATCH UNWATCH QUIT SHUTDOWN)\n";
+                reply = "ERR unknown command (PING SET GET DEL KEYS LOG LOGGET LOGPOST EXEC EXECPOLL WATCH UNWATCH QUIT SHUTDOWN)\n";
 
             send(client, reply.data(), (int)reply.size(), 0);
         }

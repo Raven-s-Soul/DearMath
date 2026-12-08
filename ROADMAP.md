@@ -154,8 +154,15 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   daemon store every 3 s; changed-keys banner 'daemon updated: a, b';
   last-writer-wins. E2E + visual confirmation pending.)
 
-- ✱ Planned (user reminder 2026-12-08): the agent writes INTO the console, not
-  just the variable store - full interactive control while the human watches.
+- ✔ Agent writes INTO the console (shipped 2026-12-08 night, E2E verified
+  via API only - no desktop clicks per user rule: EXEC/EXECPOLL/LOGPOST/
+  LOGGET in the daemon; CLI --exec/--logget; GUI DEARMATH_DAEMON=<port>
+  auto-connect + 3 s drain running lines through the SAME executeLine path,
+  echoed 'agent>' in blue; log tail mirrored for LOGGET.
+  Verified: agent eval error read-back, ':plot sin(x)/x' drawn in the human's
+  Graph window, 'pi = 3' stored - all screenshot-confirmed without any click.
+  Known trade-off: EXEC latency up to the 3 s poll tick (EXEC could WATCH-push
+  later).
   * Daemon protocol gains EXEC/CONSOLE <line>: queued into the GUI console and
     run through the exact same commandEnter path (assignment, evaluation,
     :plot/:tex/:solve... everything works for agents for free).

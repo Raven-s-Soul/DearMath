@@ -18,7 +18,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <cstring>
 #include <iostream>
 #include <limits>
@@ -601,6 +603,10 @@ int main(int argc, char **argv)
     std::vector<char *> args;
     int daemonPort = 0;
     std::string plotPath;
+    std::string execLine;   // --exec: inject a console line into the GUI
+    bool doLogget = false;  // --logget: read back the GUI console log tail
+    int loggetN = 20;
+    bool waitAfterExec = false;
     std::string texPath;
     bool texFromExpr = false; // --texexpr: input is a DearMath expression, not raw LaTeX
     bool latexOnly = false;   // --latex: print the LaTeX form and exit
@@ -640,6 +646,18 @@ int main(int argc, char **argv)
             texSize = static_cast<float>(std::atof(argv[++i]));
             continue;
         }
+        if (std::strcmp(argv[i], "--exec") == 0 && i + 1 < argc)
+        {
+            execLine = argv[++i];
+            continue;
+        }
+        if (std::strcmp(argv[i], "--logget") == 0)
+        {
+            doLogget = true;
+            if (i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0])))
+                loggetN = std::atoi(argv[++i]);
+            continue;
+        }
         if (std::strcmp(argv[i], "--plot") == 0 && i + 1 < argc)
         {
             plotPath = argv[++i];
@@ -668,6 +686,45 @@ int main(int argc, char **argv)
         daemonPull();
     }
 
+    // Agent console injection (requires --daemon): --exec queues one line
+    // into a connected DearMath GUI console; --logget reads that console's
+    // recent log lines back. --exec --logget waits for the GUI to run it.
+    if (!execLine.empty() || doLogget)
+    {
+        if (!g_daemonMode)
+        {
+            std::fprintf(stderr, "--exec/--logget require --daemon <port>\n");
+            return 2;
+        }
+        if (!execLine.empty())
+        {
+            auto r = g_daemon.request("EXEC " + execLine);
+            if (!r.ok)
+            {
+                std::fprintf(stderr, "exec: %s\n", r.error.c_str());
+                return 1;
+            }
+            if (g_json)
+                std::printf("{\"ok\":true,\"kind\":\"exec\",\"queued\":\"%s\"}\n", execLine.c_str());
+            else
+                std::printf("-> queued for the GUI console: %s\n", execLine.c_str());
+        }
+        if (doLogget)
+        {
+            if (!execLine.empty())
+                std::this_thread::sleep_for(std::chrono::milliseconds(4200));
+            auto r = g_daemon.request("LOGGET " + std::to_string(loggetN));
+            if (!r.ok)
+            {
+                std::fprintf(stderr, "logget: %s\n", r.error.c_str());
+                return 1;
+            }
+            for (const auto &l : r.lines)
+                std::printf("%s\n", l.c_str());
+        }
+        return 0;
+    }
+
     if (a0 && std::strcmp(a0, "--schema") == 0)
     {
         // Machine-readable capability manifest for agents: what this build
@@ -676,7 +733,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -717,6 +774,8 @@ int main(int argc, char **argv)
                     "            {\"ok\":bool,\"input\":..,\"kind\":\"value|var\",\"value\":\"..\",\"real\":..,\"imag\":..}\n"
                     "            errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n"
                     "  --daemon  use a running DearMathDaemon as the variable store\n"
+                    "  --exec <line>   with --daemon: type a line into a connected GUI console\n"
+                    "  --logget [n]    with --daemon: print the GUI console's last n log lines\n"
                     "  --plot <file.png> [expr in x]   render f(x) to a PNG file\n"
                     "  --range <min> <max>            x window for --plot (default -10 10)\n"
                     "  --tex <file.png> [latex]       typeset LaTeX to a PNG (--texsize <px>, default 28)\n"

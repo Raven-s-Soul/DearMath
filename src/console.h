@@ -40,6 +40,12 @@ public:
 
     int TextEditCallback(ImGuiInputTextCallbackData *data);
 
+    // Connect to a daemon if DEARMATH_DAEMON=<port> is set (agent entry point).
+    void autoConnectFromEnv(VarStore &vars);
+
+    // Shared execution path for typed AND agent-injected console lines.
+    void executeLine(const std::string &input, Graph &graph, bool &showGraph, VarStore &vars);
+
 private:
     Logger logger;
 

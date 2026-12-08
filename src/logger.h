@@ -58,6 +58,8 @@ public:
     }
 
     // Set by a [plot] click; consumed by the console (it owns the Graph).
+    const std::vector<LogMessage> &messages() const { return logMessages; }
+
     std::string takePlotRequest()
     {
         std::string s = plotRequest_;

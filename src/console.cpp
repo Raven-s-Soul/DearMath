@@ -118,7 +118,15 @@ void Console::commandEnter(Graph &graph, bool &showGraph, VarStore &vars)
         history.erase(history.begin());
     historyPos = -1;
 
-    //! Command analysis
+    executeLine(input, graph, showGraph, vars);
+}
+
+// The shared execution path: typed input and agent-injected (daemon EXEC)
+// lines both come through here, so agents can drive every command there is.
+void Console::executeLine(const std::string &input, Graph &graph, bool &showGraph, VarStore &vars)
+{
+    if (input.empty())
+        return;
     if (input[0] == ':')
         handleCommand(input, graph, showGraph, vars);
     else if (tryAssignment(input, vars))
@@ -901,6 +909,33 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
                 }
                 logger.log("daemon updated: " + list + " \n", colInfo);
             }
+
+            // Agent console injection: drain EXEC lines and run them exactly
+            // like typed input, echoed with an 'agent>' marker (own colour).
+            auto ex = daemon_.request("EXECPOLL");
+            for (const std::string &l : ex.lines)
+            {
+                logger.log("agent> " + l + " \n", ImVec4(0.45f, 0.75f, 1.0f, 1.0f));
+                executeLine(l, graph, showGraph, vars);
+            }
+
+            // Mirror the log tail so agents can read results back (LOGGET).
+            {
+                const auto &msgs = logger.messages();
+                size_t start = msgs.size() > 40 ? msgs.size() - 40 : 0;
+                std::string esc;
+                for (size_t i = start; i < msgs.size(); ++i)
+                    for (char ch : msgs[i].message)
+                    {
+                        if (ch == '\\')
+                            esc += "\\\\";
+                        else if (ch == '\n')
+                            esc += "\\n";
+                        else if (ch != '\r')
+                            esc += ch;
+                    }
+                daemon_.request("LOGPOST " + esc);
+            }
         }
     }
 
@@ -1021,6 +1056,27 @@ std::string daemonLiteral(const math::Matrix &m)
 }
 
 } // namespace
+
+void Console::autoConnectFromEnv(VarStore &vars)
+{
+    // DEARMATH_DAEMON=<port>: agents can attach to a GUI instance from the
+    // moment it starts (otherwise a human types :daemon <port>).
+    const char *env = std::getenv("DEARMATH_DAEMON");
+    if (!env || !*env)
+        return;
+    int port = std::atoi(env);
+    if (port <= 0 || port > 65535)
+        return;
+    std::string err;
+    if (daemon_.connect("127.0.0.1", port, err))
+    {
+        m_daemonPollAt = std::chrono::steady_clock::now();
+        logger.log("auto-connected to daemon on 127.0.0.1:" + std::to_string(port) + " \n", colInfo);
+        daemonPull(vars);
+    }
+    else
+        logger.log("daemon auto-connect failed: " + err + " \n", colError);
+}
 
 std::vector<std::string> Console::daemonPull(VarStore &vars)
 {

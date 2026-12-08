@@ -232,6 +232,14 @@ void project::Init(GLFWwindow *window, const char *glsl_version)
 
 void project::Update()
 {
+    // DEARMATH_DAEMON=<port>: attach the GUI to a running daemon at startup
+    // so agents can drive this console through the daemon (see EXEC/LOGGET).
+    static bool daemonBootDone = false;
+    if (!daemonBootDone)
+    {
+        daemonBootDone = true;
+        console.autoConnectFromEnv(vars);
+    }
     ImGuiID dockId = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
 
     // First run (no dock layout stored yet): tile the main windows with
