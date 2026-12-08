@@ -206,7 +206,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   rules first, root rule last). GUI logs each step as a rich line whose [TeX]
   renders d/dx[from] 	o to; CLI --diffsteps + --json kind:"diffsteps"
   [{rule,from,to}]; ctest cli_diffsteps; E2E verified via agent injection.
-  ✘ still open: :solve steps.
+  ✔ :solvesteps <expr> <a> <b> SHIPPED: findRoot gained an optional RootStep
+  trace (iter, bracket, mid, f(mid)); each bisection step is one rich log line
+  with [TeX] showing [a, b] 
+i m, f(m). Console-only command (agent uses EXEC
+  injection); unit test asserts bracket validity of the trace.
 - ✔ Typeset values from the Variables popup: "Typeset in log" button puts the
   value's LaTeX into the console log as a rich line (matrix -> real bmatrix via
   math::matrixToLatex, complex -> a + bi), rendered by the same [TeX] toggle.
@@ -223,9 +227,9 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ Legend in the canvas labeling f(x) / f'(x) / :ode series lines.
 
 ### Console / UX
-- ✘ Tab-completion for functions, constants and variable names.
+- ✔ Tab-completion for functions, constants, commands and variable names.
 - ✘ History search (Ctrl+R style) instead of plain Up/Down.
-- ✘ `:vars`, `:unset <name>`, `:save` / `:load` session.
+- `:vars` and `:forget <name>` exist. ✘ `:save` / `:load` session.
 - ✘ Multi-line input for matrix literals.
 
 ### Graph window

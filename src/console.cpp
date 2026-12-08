@@ -611,6 +611,53 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         return;
     }
 
+    if (cmd == ":solvesteps")
+    {
+        std::string expr;
+        std::vector<double> p;
+        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), 2, expr, p))
+        {
+            out += "Usage: :solvesteps <expr(x)> <a> <b>   (bisection, one line per step) \n";
+            logger.log(out, colError);
+            return;
+        }
+        math::Expression e;
+        std::string error;
+        if (!e.compile(expr, true, &vars.values(), error))
+        {
+            out += error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        std::vector<calc::RootStep> tr;
+        calc::Result r = calc::findRoot(
+            [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1], &tr);
+        for (const auto &s : tr)
+        {
+            std::string line = "bisect " + std::to_string(s.iter) + ": mid " +
+                               math::formatNumber(s.mid) + "  f(mid) = " +
+                               math::formatNumber(s.fm) + " \n";
+            std::string tex = "\left[" + math::formatNumber(s.a) + ",\ " +
+                              math::formatNumber(s.b) + "\right] \ni m = " +
+                              math::formatNumber(s.mid) + ",\quad f(m) = " +
+                              math::formatNumber(s.fm);
+            logger.logMath(line, tex, std::string(), colResult);
+        }
+        if (r.ok)
+        {
+            vars.set("ans", r.value, true);
+            out += "root x = " + math::formatNumber(r.value) +
+                   "   (" + std::to_string(tr.size()) + " steps, stored in ans) \n";
+            logger.log(out, colResult);
+        }
+        else
+        {
+            out += r.error + " \n";
+            logger.log(out, colError);
+        }
+        return;
+    }
+
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode")
     {
@@ -858,7 +905,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     std::vector<std::string> pool;
     if (!word.empty() && word[0] == ':')
     {
-        for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
+        for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help", ":solvesteps",
                                 ":int", ":ode", ":ode2", ":plot", ":range", ":solve", ":steps",
                                 ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);

@@ -17,7 +17,7 @@ bool finitePair(double a, double b)
 } // anonymous namespace
 
 Result findRoot(const std::function<double(double)> &f, double a, double b,
-                double tol, int maxIter)
+                std::vector<RootStep> *trace, double tol, int maxIter)
 {
     Result r;
     if (!(a < b))
@@ -66,6 +66,8 @@ Result findRoot(const std::function<double(double)> &f, double a, double b,
             r.error = "function is not finite inside the interval";
             return r;
         }
+        if (trace)
+            trace->push_back({i + 1, a, b, mid, fm});
         if (fm == 0.0 || (b - a) / 2.0 < tol)
         {
             r.ok = true;

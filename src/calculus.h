@@ -19,9 +19,19 @@ struct Result
     double value = 0.0;
 };
 
+// One bisection iteration, for teaching traces (:solvesteps).
+struct RootStep
+{
+    int iter = 0;
+    double a = 0.0, b = 0.0; // bracket before the step
+    double mid = 0.0, fm = 0.0;
+};
+
 // Root of f in [a, b] by bisection; a sign change is required
 // (f(a) == 0 or f(b) == 0 counts). Deterministic, ~1e-12 by default.
+// Optional trace records every iteration (root found or not).
 Result findRoot(const std::function<double(double)> &f, double a, double b,
+                std::vector<RootStep> *trace = nullptr,
                 double tol = 1e-12, int maxIter = 300);
 
 // Definite integral by composite Simpson (n rounded up to even).

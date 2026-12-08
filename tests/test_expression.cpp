@@ -284,6 +284,21 @@ int main()
         bool rootPi = r2.ok && closeTo(r2.value, PI, 1e-9);
         calc::Result r3 = calc::findRoot([](double x) { return x * x; }, 1.0, 3.0);
         bool noSignErr = !r3.ok;
+
+        std::vector<calc::RootStep> tr;
+        calc::findRoot([](double x) { return x * x - 2.0; }, 1.0, 3.0, &tr);
+        bool traceOk = !tr.empty();
+        bool bracketOk = true;
+        for (const auto &s : tr)
+            if (!(s.a < s.mid && s.mid < s.b) || !std::isfinite(s.fm))
+                bracketOk = false;
+        if (!traceOk || !bracketOk)
+        {
+            std::printf("FAIL  findRoot trace: n=%zu bracket=%d\n", tr.size(), bracketOk);
+            ++failures;
+        }
+        else
+            std::printf("ok    findRoot trace: %zu bisection steps recorded\n", tr.size());
         if (!rootOk || !rootPi || !noSignErr)
         {
             std::printf("FAIL  root finding (sqrt2=%d pi=%d signerr=%d)\n", rootOk, rootPi, noSignErr);
