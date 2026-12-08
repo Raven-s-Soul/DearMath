@@ -1,6 +1,7 @@
 #include "expression.h"
 
 #include <cmath>
+#include <set>
 #include <limits>
 #include <cstdio>
 #include <cstring>
@@ -251,8 +252,10 @@ class Parser
 public:
     Parser(const std::vector<Token> &tokens, bool allowX,
            const std::map<std::string, double> *vars = nullptr, bool allowV = false,
-           const std::map<std::string, std::complex<double>> *cvars = nullptr)
-        : tokens_(tokens), allowX_(allowX), vars_(vars), allowV_(allowV), cvars_(cvars) {}
+           const std::map<std::string, std::complex<double>> *cvars = nullptr,
+           bool symbolic = false)
+        : tokens_(tokens), allowX_(allowX), vars_(vars), allowV_(allowV), cvars_(cvars),
+          symbolic_(symbolic) {}
 
     std::unique_ptr<Node> parse(std::string &error)
     {
@@ -274,6 +277,9 @@ private:
     bool allowV_ = false;
     const std::map<std::string, double> *vars_;
     const std::map<std::string, std::complex<double>> *cvars_ = nullptr;
+    // Typesetting mode: unknown identifiers stay as named Var nodes instead
+    // of erroring (used by compileSymbolic for LaTeX output only).
+    bool symbolic_ = false;
 
     const Token &peek(size_t ahead = 0) const
     {
@@ -541,6 +547,12 @@ private:
                 }
             }
 
+            if (symbolic_)
+            {
+                auto n = make(Node::Var);
+                n->name = t.text;
+                return n;
+            }
             error = "Unknown identifier '" + t.text + "' at position " + std::to_string(t.pos);
             return nullptr;
         }
@@ -1055,6 +1067,104 @@ std::string printNode(const Node &n)
     return "?";
 }
 
+// LaTeX rendering of the AST: the single typesetting pipeline (console,
+// --tex/--texexpr, GUI :tex, daemon consumers). MicroTeX understands this
+// subset: \frac \sqrt ^{} \cdot \bmod and the standard function names.
+std::string latexNode(const Node &n)
+{
+    auto precOf = [](const Node &m) {
+        switch (m.kind)
+        {
+        case Node::Add: case Node::Sub: return 1;
+        case Node::Mul: case Node::Div: case Node::Mod: return 2;
+        case Node::Neg: return 3;
+        case Node::Pow: return 4;
+        default: return 5;
+        }
+    };
+    auto wrap = [&](const Node *child, int parentPrec, bool right) -> std::string {
+        if (!child)
+            return {};
+        const bool negativeNum = child->kind == Node::Num &&
+            (child->num < 0.0 || child->imag != 0.0);
+        if (precOf(*child) < parentPrec || (negativeNum && parentPrec >= 2))
+            return "\\left(" + latexNode(*child) + "\\right)";
+        if (precOf(*child) == parentPrec && right)
+            return "\\left(" + latexNode(*child) + "\\right)";
+        return latexNode(*child);
+    };
+    auto isAtomic = [](const Node &m) {
+        return m.kind == Node::Var || m.kind == Node::VarY || m.kind == Node::VarV ||
+               (m.kind == Node::Num && m.num >= 0.0 && m.imag == 0.0);
+    };
+
+    switch (n.kind)
+    {
+    case Node::Num:
+        if (n.imag != 0.0)
+            return formatComplex(n.num, n.imag);
+        return formatNumber(n.num);
+    case Node::Var:
+        if (n.name.empty() || n.name == "x")
+            return "x";
+        return n.name.size() == 1 ? n.name : "\\mathit{" + n.name + "}";
+    case Node::VarY:
+        return "y";
+    case Node::VarV:
+        return "v";
+    case Node::Neg:
+        return isAtomic(*n.lhs) ? "-" + latexNode(*n.lhs)
+                                : "-\\left(" + latexNode(*n.lhs) + "\\right)";
+    case Node::Add:
+        return latexNode(*n.lhs) + " + " + wrap(n.rhs.get(), 1, true);
+    case Node::Sub:
+        return latexNode(*n.lhs) + " - " + wrap(n.rhs.get(), 1, true);
+    case Node::Mul:
+        return wrap(n.lhs.get(), 2, false) + " \\cdot " + wrap(n.rhs.get(), 2, false);
+    case Node::Div:
+        return "\\frac{" + latexNode(*n.lhs) + "}{" + latexNode(*n.rhs) + "}";
+    case Node::Mod:
+        return wrap(n.lhs.get(), 2, false) + " \\bmod " + wrap(n.rhs.get(), 2, false);
+    case Node::Pow:
+    {
+        std::string base = isAtomic(*n.lhs) ? latexNode(*n.lhs)
+                                            : "\\left(" + latexNode(*n.lhs) + "\\right)";
+        // ^ exponents: braces group anything structurally safe (atoms and
+        // nested powers); sums/products get explicit parens for legibility.
+        std::string ex = (isAtomic(*n.rhs) || n.rhs->kind == Node::Pow)
+                             ? "{" + latexNode(*n.rhs) + "}"
+                             : "\\left(" + latexNode(*n.rhs) + "\\right)";
+        return base + "^" + ex;
+    }
+    case Node::Call:
+    {
+        static const std::set<std::string> funcs = {
+            "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+            "sec", "csc", "cot", "ln", "log", "log10", "exp"};
+        if (n.name == "sqrt" && n.args.size() == 1)
+            return "\\sqrt{" + latexNode(*n.args[0]) + "}";
+        if (n.name == "abs" && n.args.size() == 1)
+            return "\\left|" + latexNode(*n.args[0]) + "\\right|";
+        if (n.args.size() == 1 && funcs.count(n.name))
+        {
+            const Node &a = *n.args[0];
+            std::string arg = (precOf(a) >= 2) ? latexNode(a)
+                                               : "\\left(" + latexNode(a) + "\\right)";
+            return "\\" + n.name + " " + arg;
+        }
+        std::string s = n.name + "\\left(";
+        for (size_t i = 0; i < n.args.size(); ++i)
+        {
+            if (i)
+                s += ",\\,";
+            s += latexNode(*n.args[i]);
+        }
+        return s + "\\right)";
+    }
+    }
+    return "?";
+}
+
 } // anonymous namespace
 
 //*
@@ -1300,6 +1410,27 @@ CNumber evalComplex(const Node &n, std::string &err)
 bool Expression::usesComplexValues() const
 {
     return root_ && treeHasComplex(*root_);
+}
+
+std::string Expression::toLatex() const
+{
+    if (!root_)
+        return {};
+    return latexNode(*root_);
+}
+
+bool Expression::compileSymbolic(const std::string &source, std::string &error)
+{
+    clear();
+    auto tokens = tokenize(source, error);
+    if (!error.empty())
+        return false;
+    Parser parser(tokens, true, nullptr, true, nullptr, /*symbolic=*/true);
+    root_ = parser.parse(error);
+    if (!root_)
+        return false;
+    source_ = source;
+    return true;
 }
 
 std::pair<double, double> Expression::evaluateComplexValue(std::string &error) const

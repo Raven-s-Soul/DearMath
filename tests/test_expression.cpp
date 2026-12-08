@@ -79,6 +79,25 @@ void expectPlot(const std::string &expr, double x, double want)
 
 } // anonymous namespace
 
+void expectLatex(const std::string &expr, const std::string &want)
+{
+    math::Expression e;
+    std::string err;
+    std::string got;
+    if (e.compile(expr, true, err))
+        got = e.toLatex();
+    else
+        got = "ERR:" + err;
+    if (got != want)
+    {
+        std::printf("FAIL  latex %-20s got '%s' want '%s'\n",
+                    expr.c_str(), got.c_str(), want.c_str());
+        ++failures;
+        return;
+    }
+    std::printf("ok    latex %-20s = %s\n", expr.c_str(), got.c_str());
+}
+
 int main()
 {
     // Operators, precedence, associativity.
@@ -729,6 +748,19 @@ int main()
                     math::formatNumber(2.0).c_str(), math::formatNumber(0.5).c_str());
         ++failures;
     }
+
+    // LaTeX rendering of the AST (single typesetting pipeline).
+    expectLatex("2+3*4", "2 + 3 \\cdot 4");
+    expectLatex("(2+3)*4", "\\left(2 + 3\\right) \\cdot 4");
+    expectLatex("8/2/2", "\\frac{\\frac{8}{2}}{2}");
+    expectLatex("10%3", "10 \\bmod 3");
+    expectLatex("sqrt(x)/x", "\\frac{\\sqrt{x}}{x}");
+    expectLatex("x^2", "x^{2}");
+    expectLatex("1/x^2", "\\frac{1}{x^{2}}");
+    expectLatex("sin(x)", "\\sin x");
+    expectLatex("abs(-x)", "\\left|-x\\right|");
+    expectLatex("-3", "-3");
+    expectLatex("2^3^2", "2^{3^{2}}");
 
     if (failures == 0)
     {

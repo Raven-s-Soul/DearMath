@@ -1,4 +1,6 @@
-#include "console.h"
+#include "console.h"
+#include "texmath.h"
+#include "imgui_impl_opengl3_loader.h" // stripped GL loader (defs live in the imgui backend TU)
 #include "calculus.h"
 #include "expression.h"
 
@@ -256,7 +258,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
-        logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
+        logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
+        logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
         logger.log(out + ":daemon <port>|off|shutdown   share variables with a DearMathDaemon \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
@@ -484,6 +487,28 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         showGraph = true;
         out += "Plotting y = " + expr + " \n";
+        logger.log(out, colInfo);
+        return;
+    }
+
+    if (cmd == ":tex")
+    {
+        std::string expr = trim(input.substr(cmd.size()));
+        if (expr.empty())
+        {
+            out += "Usage: :tex <expression>   (typeset as LaTeX, e.g. :tex (-b+sqrt(b^2-4ac))/(2a)) \n";
+            logger.log(out, colError);
+            return;
+        }
+        std::string latex, err;
+        if (!texTypeset(expr, latex, err))
+        {
+            out += err + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        m_showFormula = true;
+        out += "Typeset: " + latex + " \n";
         logger.log(out, colInfo);
         return;
     }
@@ -806,6 +831,8 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
         "ESCAPE to revert.\n");
 
     ImGui::End();
+
+    drawFormulaWindow();
 }
 
 // ------------------------------------------------- daemon store bridge
@@ -886,4 +913,60 @@ void Console::daemonPush(const std::string &name, VarStore &vars)
         out += "daemon: " + err + " \n";
         logger.log(out, colError);
     }
+}
+
+// Constants missing from imgui's stripped GL loader (values from glcorearb.h).
+#ifndef GL_TEXTURE_WRAP_S
+#define GL_TEXTURE_WRAP_S 0x2802
+#endif
+#ifndef GL_TEXTURE_WRAP_T
+#define GL_TEXTURE_WRAP_T 0x2803
+#endif
+#ifndef GL_CLAMP_TO_EDGE
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+
+bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::string &errOut)
+{
+    math::Expression e;
+    if (!e.compileSymbolic(expr, errOut))
+        return false;
+    latexOut = e.toLatex();
+
+    if (!texmath::init("fonts"))
+    {
+        errOut = "tex fonts not found (place ./fonts/latinmodern-math.clm2 next to DearMath)";
+        return false;
+    }
+    texmath::Image im = texmath::render(latexOut, 28.0f, 0xFFFFFFFFu);
+    if (im.rgba.empty())
+    {
+        errOut = "could not typeset formula";
+        return false;
+    }
+
+    if (!m_formulaTex)
+        glGenTextures(1, &m_formulaTex);
+    glBindTexture(GL_TEXTURE_2D, m_formulaTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, im.width, im.height, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, im.rgba.data());
+    m_formulaW = im.width;
+    m_formulaH = im.height;
+    return true;
+}
+
+void Console::drawFormulaWindow()
+{
+    if (!m_showFormula || !m_formulaTex)
+        return;
+    ImGui::Begin("Formula", &m_showFormula);
+    const float maxW = 720.0f;
+    float scale = m_formulaW > maxW ? maxW / (float)m_formulaW : 1.0f;
+    ImGui::Image((ImTextureID)(intptr_t)m_formulaTex,
+                 ImVec2(m_formulaW * scale, m_formulaH * scale));
+    ImGui::End();
 }

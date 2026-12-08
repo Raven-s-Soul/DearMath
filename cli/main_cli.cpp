@@ -10,6 +10,7 @@
 // (:help, :vars, :forget, :plot, :range, :quit).
 
 #include "../src/expression.h"
+#include "../src/texmath.h"
 #include "../src/plotpng.h"
 #include "../src/matrix.h"
 #include "../daemon/client.h"
@@ -600,6 +601,10 @@ int main(int argc, char **argv)
     std::vector<char *> args;
     int daemonPort = 0;
     std::string plotPath;
+    std::string texPath;
+    bool texFromExpr = false; // --texexpr: input is a DearMath expression, not raw LaTeX
+    bool latexOnly = false;   // --latex: print the LaTeX form and exit
+    float texSize = 28.0f;
     plot::Range plotRange;
     bool haveRange = false;
     for (int i = 1; i < argc; ++i)
@@ -612,6 +617,27 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--daemon") == 0 && i + 1 < argc)
         {
             daemonPort = std::atoi(argv[++i]);
+            continue;
+        }
+        if (std::strcmp(argv[i], "--tex") == 0 && i + 1 < argc)
+        {
+            texPath = argv[++i];
+            continue;
+        }
+        if (std::strcmp(argv[i], "--texexpr") == 0 && i + 1 < argc)
+        {
+            texPath = argv[++i];
+            texFromExpr = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--latex") == 0)
+        {
+            latexOnly = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--texsize") == 0 && i + 1 < argc)
+        {
+            texSize = static_cast<float>(std::atof(argv[++i]));
             continue;
         }
         if (std::strcmp(argv[i], "--plot") == 0 && i + 1 < argc)
@@ -650,7 +676,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -672,7 +698,7 @@ int main(int argc, char **argv)
   "functions_matrix": ["det trace tr norm dot cross inv eye solve element(r,c,m)", "statistics over all elements: sum mean avg std stdev var median min max len"],
   "analysis_commands": {
     "note": "one-shot CLI does not run : commands; use the daemon store or mirror these with direct formulas",
-    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range"]
+    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)"]
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",
@@ -692,7 +718,10 @@ int main(int argc, char **argv)
                     "            errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n"
                     "  --daemon  use a running DearMathDaemon as the variable store\n"
                     "  --plot <file.png> [expr in x]   render f(x) to a PNG file\n"
-                    "  --range <min> <max>            x window for --plot (default -10 10)\n");
+                    "  --range <min> <max>            x window for --plot (default -10 10)\n"
+                    "  --tex <file.png> [latex]       typeset LaTeX to a PNG (--texsize <px>, default 28)\n"
+                    "  --texexpr <file.png> [expr]    typeset a DearMath expression (AST -> LaTeX)\n"
+                    "  --latex [expr]                 print the LaTeX form of an expression\n");
         printHelp();
         return 0;
     }
@@ -706,6 +735,88 @@ int main(int argc, char **argv)
             expr += " ";
             expr += args[i];
         }
+        if (latexOnly)
+        {
+            // LaTeX form of a DearMath expression (single typesetting pipeline:
+            // the same string the GUI/--texexpr would render).
+            math::Expression e;
+            std::string lerr;
+            if (!e.compileSymbolic(expr, lerr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(lerr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", lerr.c_str());
+                return 1;
+            }
+            if (g_json)
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"latex\",\"value\":\"%s\"}\n",
+                            jsonEscape(expr).c_str(), jsonEscape(e.toLatex()).c_str());
+            else
+                std::printf("%s\n", e.toLatex().c_str());
+            return 0;
+        }
+
+        if (!texPath.empty())
+        {
+            // LaTeX typeset mode: MicroTeX via the software backend in
+            // src/texmath (no font libraries linked at runtime). With
+            // --texexpr the input is a DearMath expression: its AST is
+            // converted to LaTeX first (Expression::toLatex).
+            std::string werr;
+            bool ok = false;
+            bool ready = true;
+            std::string latex = expr;
+            if (texFromExpr)
+            {
+                math::Expression e;
+                if (e.compileSymbolic(expr, werr))
+                    latex = e.toLatex();
+                else
+                    ready = false;
+            }
+            if (ready && !texmath::init("fonts"))
+            {
+                werr = "tex fonts not found (need ./fonts/latinmodern-math.clm2)";
+                ready = false;
+            }
+            if (ready)
+            {
+                texmath::Image im = texmath::render(latex, texSize, 0xFFFFFFFFu);
+                if (im.rgba.empty())
+                {
+                    werr = "could not typeset formula";
+                }
+                else
+                {
+                    // Composite over the standard dark panel and write PNG.
+                    std::vector<unsigned char> rgb((size_t)im.width * im.height * 3);
+                    for (size_t px = 0; px < (size_t)im.width * im.height; ++px)
+                    {
+                        unsigned a = im.rgba[px * 4 + 3];
+                        rgb[px * 3 + 0] = (unsigned char)((255 * a + 22 * (255 - a)) / 255);
+                        rgb[px * 3 + 1] = (unsigned char)((255 * a + 24 * (255 - a)) / 255);
+                        rgb[px * 3 + 2] = (unsigned char)((255 * a + 28 * (255 - a)) / 255);
+                    }
+                    ok = plot::writePng(texPath, rgb, im.width, im.height, werr);
+                }
+            }
+            if (g_json)
+                std::printf("{\"ok\":%s,\"input\":\"%s\",\"kind\":\"file\",\"value\":\"%s\",\"latex\":\"%s\"%s}\n",
+                            ok ? "true" : "false", jsonEscape(expr).c_str(), jsonEscape(texPath).c_str(),
+                            jsonEscape(latex).c_str(),
+                            ok ? "" : (",\"error\":\"" + jsonEscape(werr) + "\"").c_str());
+            if (!ok && !g_json)
+            {
+                std::fprintf(stderr, "%s\n", werr.c_str());
+                return 1;
+            }
+            if (ok && !g_json)
+                std::printf("wrote %s\n", texPath.c_str());
+            return ok ? 0 : 1;
+        }
+
         if (!plotPath.empty())
         {
             // Plot mode: one-shot render of f(x) to a PNG (no display).

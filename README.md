@@ -35,7 +35,15 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 •  **Plot export** — `DearMathCLI --plot curve.png "tan(x)" --range -7 7`
     renders a real PNG (axes, nice grid, pen lifts at asymptotes) with no
     display involved — an AI agent can produce and attach figures headless.
-    The same module backs the GUI's graph view export.
+    The same module backs the GUI's graph view export.
+
+•  **LaTeX typesetting** — one typesetting pipeline: the AST prints to real
+    LaTeX (`Expression::toLatex`) and MicroTeX renders it headless to PNG:
+    `DearMathCLI --tex eq.png "\frac{-b \pm \sqrt{b^2-4ac}}{2a}"` (raw LaTeX),
+    `DearMathCLI --texexpr eq.png "(-b+sqrt(b^2-4ac))/(2a)"` (your expression,
+    pretty-printed for you), `DearMathCLI --latex "sin(x)/x"` (the LaTeX string,
+    also in `--json` as `kind:"latex"` for agents). In the GUI, `:tex <expr>`
+    opens a Formula window with the rendered equation — same renderer as CLI.
 
 •  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
 

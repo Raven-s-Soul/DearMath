@@ -54,7 +54,15 @@ private:
     // Optional shared store: ":daemon <port>" connects to a DearMathDaemon;
     // user assignments are then mirrored to it and the daemon's current
     // keys are pulled back in (generated vars like 'ans' stay local).
-    dmd::Client daemon_;
+    dmd::Client daemon_;
+
+    // :tex <expr> — typeset the expression's LaTeX (AST -> LaTeX -> MicroTeX
+    // software raster) and show it in a small Formula window as a GL texture.
+    unsigned int m_formulaTex = 0; // GL texture id (0 = none)
+    int m_formulaW = 0, m_formulaH = 0;
+    bool m_showFormula = false;
+    bool texTypeset(const std::string &expr, std::string &latexOut, std::string &errOut);
+    void drawFormulaWindow();
     void daemonPull(VarStore &vars);
     void daemonPush(const std::string &name, VarStore &vars);
 };

@@ -77,6 +77,14 @@ public:
     // evaluator; plots stay strictly real).
     bool usesComplexValues() const;
 
+    // LaTeX rendering of the compiled AST (single typesetting pipeline:
+    // --tex/--texexpr, GUI :tex, --json consumers).
+    std::string toLatex() const;
+
+    // Parse for typesetting: unknown identifiers stay symbolic (never
+    // evaluate the result — LaTeX/display use only).
+    bool compileSymbolic(const std::string &source, std::string &error);
+
     // Complex-domain evaluation: returns {re, im}; error set for operations
     // undefined on complex numbers (% floor min ... with complex operands).
     std::pair<double, double> evaluateComplexValue(std::string &error) const;

@@ -56,6 +56,22 @@ add_subdirectory(external/glfw)
 # * Imgui
 add_subdirectory(external)
 
+# * MicroTeX (vendored fork, imgui_bundle branch): LaTeX typesetting.
+# Static build, logging off; src/texmath.cpp provides a software graphics
+# backend (affine + scanline path fill) so no Qt/GTK/cairo/GDI is used.
+set(MICROTEX_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(HAVE_LOG OFF CACHE BOOL "" FORCE)
+# We pass explicit font paths, so the auto font-search (and its Boost
+# filesystem fallback when the std::fs probe misses) is not needed.
+set(MICROTEX_HAVE_AUTO_FONT_FIND OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/microtex EXCLUDE_FROM_ALL)
+
+# Math + text fonts next to the executables (texmath looks in ./fonts).
+file(GLOB DEARMATH_TEX_FONTS
+    "${PROJECT_SOURCE_DIR}/external/microtex/res/lm-math/latinmodern-math.*"
+    "${PROJECT_SOURCE_DIR}/external/microtex/res/tex-gyre/texgyredejavu-math.*")
+file(COPY ${DEARMATH_TEX_FONTS} DESTINATION ${PROJECT_BINARY_DIR}/fonts)
+
 # * OpenGL
 find_package(OpenGL REQUIRED)
 
@@ -77,8 +93,10 @@ add_executable(DearMathCLI
     src/expression.cpp
     src/matrix.cpp
     src/plotpng.cpp
+    src/texmath.cpp
     daemon/client.cpp
 )
+target_link_libraries(DearMathCLI PRIVATE microtex)
 
 # !Tests (expression engine is UI-free, so it can be unit-tested headless)
 enable_testing()
@@ -93,10 +111,12 @@ add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
 add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")
 add_test(NAME cli_stats COMMAND DearMathCLI --json "mean([[2,4],[4,4],[5,5]])")
 add_test(NAME cli_plot COMMAND DearMathCLI --json --plot cli_plot_test.png "sin(x) * exp(-x/10)")
+add_test(NAME cli_tex COMMAND DearMathCLI --json --tex cli_tex_test.png "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}")
+add_test(NAME cli_texexpr COMMAND DearMathCLI --json --texexpr cli_texexpr_test.png "(-b + sqrt(b^2 - 4*a*c))/(2*a)")
 
 # !Daemon: localhost variable store, std + sockets only (no GUI deps)
 add_executable(DearMathDaemon daemon/main_daemon.cpp)
 if (WIN32)
     target_link_libraries(DearMathDaemon ws2_32)
-    target_link_libraries(DearMathCLI ws2_32)
+    target_link_libraries(DearMathCLI PRIVATE ws2_32)
 endif()

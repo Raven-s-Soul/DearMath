@@ -18,6 +18,8 @@ add_executable(${PROJECT_NAME}
     logger.h
     plotpng.cpp
     plotpng.h
+    texmath.cpp
+    texmath.h
     vars.h
     variables.cpp
     variables.h
@@ -47,7 +49,7 @@ if(APPLE)
     find_library(IOKIT_LIBRARY IOKit)
     find_library(COREVIDEO_LIBRARY CoreVideo)
 
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         glfw
         app_external_deps
         OpenGL::GL
@@ -68,10 +70,12 @@ endif()
 
 if(WIN32)
     # ! target_link
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         OpenGL::GL
         app_external_deps
         glfw
         ws2_32
     )
 endif()
+
+target_link_libraries(${PROJECT_NAME} PRIVATE microtex)

@@ -42,7 +42,8 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   constant folding; output re-parses to the same value (test-enforced).
 - ✔ Second-order ODE: `:ode2 <f(x,y,v)> x0 y0 v0 x1 h` (y'' = f as the
   first-order pair y'=v, v'=f; fixed-step RK4, y and y' reported).
-- ✔ ODE systems beyond second order: ':sys f1 ; f2 ; ... x0 x1 h y01 ...'\n  (RK4 on the state vector, first component drawn as the orange series).\n- ✘ Symbolic
+- ✔ ODE systems beyond second order: ':sys f1 ; f2 ; ... x0 x1 h y01 ...'
+  (RK4 on the state vector, first component drawn as the orange series).
   integrals (∫f as a plottable expression).
 - ✘ Adaptive step size (RK45) and stiffness handling for :ode.
 
@@ -81,6 +82,40 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   mirror to it; complex-valued vars stay local for now).
 - ✘ Future, not core: bind beyond localhost to host it centrally; protocol stays
   identical, only the address changes.
+
+### LaTeX typesetting & step showing
+- Decision (user, 2026-12-08): NO separate unicode/pretty-text printer — implement
+  real LaTeX once and use it for display, export and steps alike.
+- ✔ Vendored MicroTeX (MIT; pthom fork, imgui_bundle branch) at
+  external/microtex — built STATIC, no FreeType: src/texmath implements a
+  software Graphics2D (affine transform + supersampled scanline path fill)
+  over MicroTeX's .clm2 glyph outlines. Deterministic across OSes, no GPU.
+- ✔ Fonts: latin modern math + TeX Gyre DejaVu shipped as fonts/ next to the
+  exe (CMake copies .clm2 files); texmath::init resolves them relative to CWD.
+- ✔ AST -> LaTeX printer in the engine: Expression::toLatex() + the
+  compileSymbolic() mode (unknown identifiers stay symbolic). Single pipeline:
+  expression -> LaTeX -> (render | print). Feeds CLI, GUI and daemon alike.
+- ✔ CLI surface: --tex <png> (raw LaTeX), --texexpr <png> (AST -> LaTeX -> PNG),
+  --latex (print LaTeX, also inside --json as kind:"latex"); --texsize <px>.
+  ctest cli_tex covers headless formula -> PNG on all three CI OSes.
+- ✔ GUI: :tex <expr> console command typesets into a "Formula" window
+  (RGBA -> one GL_TEXTURE_2D via imgui's stripped loader).
+- ✔ Unit tests: expectLatex(...) pins the printer (fractions, powers, sqrt,
+  abs, mod, implicit parens).
+- ✘ :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the
+  console logs a plain-text chain and a Steps window renders each step as LaTeX.
+- ✘ Steps for :diff (sum/product/chain rule applications traced from the symbolic
+  derivative) and later for :solve.
+- ✘ CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.
+- ✘ Stretch: LaTeX in the Variables popup and named-graph labels.
+- :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the
+  console logs a plain-text chain and a Steps window renders each step as LaTeX.
+- Steps for :diff (sum/product/chain rule applications traced from the symbolic
+  derivative) and later for :solve.
+- CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.
+- CI: FreeType dev packages in all three matrix jobs; headless render test
+  (formula -> PNG via the existing plotpng writer) guarded by build option.
+- Stretch: LaTeX in the Variables popup and named-graph labels.
 
 ### Multiple graphs
 - ✘ Several graphs open at once, each with its own expression, view range and color.
