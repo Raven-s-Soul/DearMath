@@ -5,6 +5,7 @@
 #include "graph.h"
 #include "logger.h"
 #include "vars.h"
+#include "../daemon/client.h"
 #include <string>
 #include <vector>
 
@@ -49,4 +50,11 @@ private:
     // "a = 1+2" style assignment; returns true when the line was an assignment
     // (logged either way), false when it should go to the evaluator instead.
     bool tryAssignment(const std::string &input, VarStore &vars);
+
+    // Optional shared store: ":daemon <port>" connects to a DearMathDaemon;
+    // user assignments are then mirrored to it and the daemon's current
+    // keys are pulled back in (generated vars like 'ans' stay local).
+    dmd::Client daemon_;
+    void daemonPull(VarStore &vars);
+    void daemonPush(const std::string &name, VarStore &vars);
 };

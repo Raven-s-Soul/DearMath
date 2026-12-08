@@ -76,6 +76,7 @@ add_executable(DearMathCLI
     cli/main_cli.cpp
     src/expression.cpp
     src/matrix.cpp
+    daemon/client.cpp
 )
 
 # !Tests (expression engine is UI-free, so it can be unit-tested headless)
@@ -94,4 +95,5 @@ add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")
 add_executable(DearMathDaemon daemon/main_daemon.cpp)
 if (WIN32)
     target_link_libraries(DearMathDaemon ws2_32)
+    target_link_libraries(DearMathCLI ws2_32)
 endif()

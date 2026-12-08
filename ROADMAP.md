@@ -73,8 +73,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ Durability: append-only change log, replay on start (verified across a
   daemon restart).
 - ✔ Multi-client: one thread per connection, mutex-guarded store.
-- ✘ DearMath plugs in as a second implementation of the store interface
-  (in-proc vs socket client, one flag to switch).
+- ✔ DearMath plugs in as a second implementation of the store interface:
+  CLI `--daemon <port>` (daemon is the store, local mirror auto-refreshed;
+  verified scalar + matrix sharing across two CLI processes) and GUI
+  console `:daemon <port>` / `:daemon off` (user assignments and :forget
+  mirror to it; complex-valued vars stay local for now).
 - ✘ Future, not core: bind beyond localhost to host it centrally; protocol stays
   identical, only the address changes.
 

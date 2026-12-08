@@ -201,6 +201,8 @@ bool Console::tryAssignment(const std::string &input, VarStore &vars)
             vars.set(name, r.number, false);
             out += name + " = " + math::formatNumber(r.number) + "  (stored) \n";
         }
+        if (daemon_.connected())
+            daemonPush(name, vars);
         logger.log(out, colInfo);
         return true;
     }
@@ -216,6 +218,8 @@ bool Console::tryAssignment(const std::string &input, VarStore &vars)
     vars.set(name, std::complex<double>(v.number, v.imag), false);
             out += name + " = " + (v.imag != 0.0 ? math::formatComplex(v.number, v.imag)
                                               : math::formatNumber(v.number)) + "  (stored) \n";
+    if (daemon_.connected())
+        daemonPush(name, vars);
     logger.log(out, colInfo);
     return true;
 }
@@ -251,6 +255,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
+        logger.log(out + ":daemon <port>|off   share variables with a DearMathDaemon \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
     }
@@ -298,6 +303,10 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         if (name == "all")
         {
+            if (daemon_.connected())
+                for (const auto &kv : vars.all())
+                    if (!vars.isGenerated(kv.first))
+                        daemon_.request("DEL " + kv.first);
             vars.clear();
             out += "All variables deleted \n";
             logger.log(out, colInfo);
@@ -309,8 +318,47 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         else
         {
+            if (daemon_.connected())
+                daemon_.request("DEL " + name);
             out += "Deleted " + name + " \n";
             logger.log(out, colInfo);
+        }
+        return;
+    }
+
+    if (cmd == ":daemon")
+    {
+        std::string arg = trim(input.substr(cmd.size()));
+        if (arg == "off")
+        {
+            daemon_.close();
+            out += "Daemon store disconnected \n";
+            logger.log(out, colInfo);
+        }
+        else
+        {
+            int port = std::atoi(arg.c_str());
+            if (port <= 0 || port > 65535)
+            {
+                out += "Usage: :daemon <port>   (or ':daemon off') \n";
+                logger.log(out, colError);
+            }
+            else
+            {
+                std::string derr;
+                if (!daemon_.connect("127.0.0.1", port, derr))
+                {
+                    out += "daemon: " + derr + " \n";
+                    logger.log(out, colError);
+                }
+                else
+                {
+                    daemonPull(vars);
+                    out += "Connected to DearMathDaemon on 127.0.0.1:" + std::to_string(port) +
+                           "  (assignments now shared) \n";
+                    logger.log(out, colInfo);
+                }
+            }
         }
         return;
     }
@@ -655,4 +703,84 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
         "ESCAPE to revert.\n");
 
     ImGui::End();
+}
+
+// ------------------------------------------------- daemon store bridge
+namespace
+{
+
+std::string daemonScalar(double v)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.17g", v);
+    return buf;
+}
+
+std::string daemonLiteral(const math::Matrix &m)
+{
+    std::string out = "[";
+    for (int r = 0; r < m.rows; ++r)
+    {
+        out += r ? ",[" : "[";
+        for (int c = 0; c < m.cols; ++c)
+        {
+            if (c)
+                out += ",";
+            out += daemonScalar(m.at(r, c));
+        }
+        out += "]";
+    }
+    return out + "]";
+}
+
+} // namespace
+
+void Console::daemonPull(VarStore &vars)
+{
+    std::string err;
+    for (const std::string &key : daemon_.keys(err))
+    {
+        std::string val;
+        if (!daemon_.get(key, val, err))
+            continue;
+        if (!val.empty() && val[0] == '[')
+        {
+            math::Matrix m;
+            std::string perr;
+            if (math::parseArrayLiteral(val, m, perr))
+                vars.set(key, m, false);
+        }
+        else
+        {
+            char *end = nullptr;
+            double v = std::strtod(val.c_str(), &end);
+            if (end != val.c_str() && *end == 0)
+                vars.set(key, v, false);
+        }
+    }
+}
+
+void Console::daemonPush(const std::string &name, VarStore &vars)
+{
+    std::string err;
+    if (vars.isMatrix(name))
+    {
+        math::Matrix m;
+        if (vars.get(name, m))
+            daemon_.set(name, daemonLiteral(m), err);
+    }
+    else
+    {
+        std::complex<double> c(0.0, 0.0);
+        if (vars.get(name, c) && c.imag() == 0.0)
+            daemon_.set(name, daemonScalar(c.real()), err);
+        // complex-valued vars stay local for now (daemon stores plain text;
+        // round-tripping '3+4i' would need a parser on the daemon side)
+    }
+    if (!err.empty())
+    {
+        std::string out(ANSWERS);
+        out += "daemon: " + err + " \n";
+        logger.log(out, colError);
+    }
 }

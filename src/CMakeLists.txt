@@ -19,6 +19,8 @@ add_executable(${PROJECT_NAME}
     vars.h
     variables.cpp
     variables.h
+    ../daemon/client.cpp
+    ../daemon/client.h
 )
 
 # ! Platform-specific configuration
@@ -68,5 +70,6 @@ if(WIN32)
         OpenGL::GL
         app_external_deps
         glfw
+        ws2_32
     )
 endif()

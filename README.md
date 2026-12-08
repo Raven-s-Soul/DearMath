@@ -64,6 +64,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     daemon push `CHANGED n v` to subscribers whenever anyone sets/deletes
     the key. Every change is appended to a log file and replayed at start,
     so no app ever loses the store. Same machine, no auth, no remote bind.
+    DearMath itself plugs in: `DearMathCLI --daemon 48780 ...` uses the
+    daemon as its variable store, and the GUI console takes `:daemon
+    <port>` / `:daemon off` to mirror assignments live.
 
 •  [GLFW](https://github.com/glfw/glfw) window creation and [OpenGL](https://en.wikipedia.org/wiki/OpenGL) rendering
 

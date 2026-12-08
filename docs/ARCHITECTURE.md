@@ -26,6 +26,10 @@ daemon/main_daemon.cpp  localhost variable store (std + sockets only, no
                     engine deps): line protocol SET/GET/DEL/KEYS/LOG/WATCH/
                     QUIT, WATCH pushes "CHANGED n v", append-only log file
                     replayed at start, thread-per-connection.
+daemon/client.h/.cpp  synchronous line-protocol CLIENT (dmd::Client),
+                    shared by CLI (--daemon <port>: daemon is the store,
+                    local mirror via daemonPull) and the GUI console
+                    (:daemon <port>: assignments/forget mirror to it).
 ```
 
 ## Targets

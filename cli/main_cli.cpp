@@ -11,6 +11,7 @@
 
 #include "../src/expression.h"
 #include "../src/matrix.h"
+#include "../daemon/client.h"
 
 #include <algorithm>
 #include <cctype>
@@ -37,6 +38,84 @@ namespace
 
 std::map<std::string, std::complex<double>> g_vars;
 std::map<std::string, math::Matrix> g_mats; // vector/matrix layer (matrix.cpp)
+
+// --daemon <port>: DearMathDaemon becomes the single source of truth;
+// g_vars/g_mats are a local mirror refreshed from it (daemonPull).
+dmd::Client g_daemon;
+bool g_daemonMode = false;
+
+std::string scalarToStore(double v)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.17g", v);
+    return buf;
+}
+
+std::string matrixToStore(const math::Matrix &m)
+{
+    std::string out = "[";
+    for (int r = 0; r < m.rows; ++r)
+    {
+        out += r ? ",[" : "[";
+        for (int c = 0; c < m.cols; ++c)
+        {
+            if (c)
+                out += ",";
+            out += scalarToStore(m.at(r, c));
+        }
+        out += "]";
+    }
+    return out + "]";
+}
+
+// Replace the local mirror with the daemon's current content.
+void daemonPull()
+{
+    g_vars.clear();
+    g_mats.clear();
+    std::string err;
+    for (const std::string &k : g_daemon.keys(err))
+    {
+        std::string val;
+        if (!g_daemon.get(k, val, err))
+            continue;
+        if (!val.empty() && val[0] == '[')
+        {
+            math::Matrix m;
+            std::string perr;
+            if (math::parseArrayLiteral(val, m, perr))
+                g_mats[k] = m;
+        }
+        else
+        {
+            char *end = nullptr;
+            double d = std::strtod(val.c_str(), &end);
+            if (end != val.c_str() && *end == 0)
+                g_vars[k] = std::complex<double>(d, 0.0);
+        }
+    }
+}
+
+// Push a local assignment to the daemon. Returns daemon error text ("" ok).
+std::string daemonPush(const std::string &name)
+{
+    auto mit = g_mats.find(name);
+    if (mit != g_mats.end())
+    {
+        std::string err;
+        g_daemon.set(name, matrixToStore(mit->second), err);
+        return err;
+    }
+    auto vit = g_vars.find(name);
+    if (vit != g_vars.end())
+    {
+        std::string err;
+        g_daemon.set(name, scalarToStore(vit->second.real()), err);
+        return err;
+    }
+    return "not in local store";
+}
+
 double g_xMin = -10.0, g_xMax = 10.0;
 bool g_json = false; // --json: one JSON object per line (for scripts / AI agents)
 // Minimal JSON string escaping (input is echoed back verbatim otherwise).
@@ -298,6 +377,8 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
     }
     if (line == ":vars")
     {
+        if (g_daemonMode)
+            daemonPull();
         if (g_vars.empty() && g_mats.empty())
             std::printf("-> no variables stored\n");
         for (const auto &kv : g_vars)
@@ -321,9 +402,20 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
         {
             g_vars.clear();
             g_mats.clear();
+            if (g_daemonMode)
+                for (const std::string &k : g_daemon.keys(name))
+                    g_daemon.request("DEL " + k);
         }
-        else if (!g_vars.erase(name) && !g_mats.erase(name))
-            std::printf("-> no variable named '%s'\n", name.c_str());
+        else
+        {
+            bool local = g_vars.erase(name) || g_mats.erase(name);
+            if (g_daemonMode)
+                g_daemon.request("DEL " + name);
+            if (!local && !g_daemonMode)
+                std::printf("-> no variable named '%s'\n", name.c_str());
+        }
+        if (g_daemonMode)
+            daemonPull();
         return true;
     }
     if (line.rfind(":range", 0) == 0)
@@ -405,6 +497,12 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
                     g_mats[name] = mr.matrix;
                 else
                     g_vars[name] = std::complex<double>(mr.number, 0.0);
+                if (g_daemonMode)
+                {
+                    std::string derr = daemonPush(name);
+                    if (!derr.empty())
+                        std::printf("-> daemon: %s\n", derr.c_str());
+                }
                 if (g_json)
                     emitMatJson(line, "var", mr);
                 else if (mr.isMatrix)
@@ -422,6 +520,12 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
                 return true;
             }
             g_vars[name] = std::complex<double>(v.number, v.imag);
+            if (g_daemonMode)
+            {
+                std::string derr = daemonPush(name);
+                if (!derr.empty())
+                    std::printf("-> daemon: %s\n", derr.c_str());
+            }
             if (g_json)
                 emitJson(line, "var", v);
             else
@@ -431,6 +535,9 @@ bool handleLine(const std::string &lineRaw, bool &anyError)
         }
         // Left side not a plain name: fall through (e.g. "2 = 3" errors below).
     }
+
+    if (g_daemonMode)
+        daemonPull(); // see other clients' latest changes
 
     // Matrix layer: array literals or references to stored vectors/matrices
     // bypass the scalar engine entirely.
@@ -486,8 +593,10 @@ void replLoop()
 int main(int argc, char **argv)
 {
     // Strip flags first: --json selects machine-readable output (one JSON
-    // object per line) for scripts and AI agents.
+    // object per line) for scripts and AI agents; --daemon <port> makes a
+    // running DearMathDaemon the variable store for this session.
     std::vector<char *> args;
+    int daemonPort = 0;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp(argv[i], "--json") == 0)
@@ -495,16 +604,34 @@ int main(int argc, char **argv)
             g_json = true;
             continue;
         }
+        if (std::strcmp(argv[i], "--daemon") == 0 && i + 1 < argc)
+        {
+            daemonPort = std::atoi(argv[++i]);
+            continue;
+        }
         args.push_back(argv[i]);
     }
     const char *a0 = args.empty() ? nullptr : args[0];
 
+    if (daemonPort > 0)
+    {
+        std::string derr;
+        if (!g_daemon.connect("127.0.0.1", daemonPort, derr))
+        {
+            std::fprintf(stderr, "daemon: %s\n", derr.c_str());
+            return 1;
+        }
+        g_daemonMode = true;
+        daemonPull();
+    }
+
     if (a0 && (std::strcmp(a0, "--help") == 0 || std::strcmp(a0, "-h") == 0))
     {
-        std::printf("Usage: DearMathCLI [--json] [expr...] | [-]\n"
-                    "  --json   machine-readable output: one JSON object per line\n"
-                    "           {\"ok\":bool,\"input\":..,\"kind\":\"value|var\",\"value\":\"..\",\"real\":..,\"imag\":..}\n"
-                    "           errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n");
+        std::printf("Usage: DearMathCLI [--json] [--daemon <port>] [expr...] | [-]\n"
+                    "  --json    machine-readable output: one JSON object per line\n"
+                    "            {\"ok\":bool,\"input\":..,\"kind\":\"value|var\",\"value\":\"..\",\"real\":..,\"imag\":..}\n"
+                    "            errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n"
+                    "  --daemon  use a running DearMathDaemon as the variable store\n");
         printHelp();
         return 0;
     }
