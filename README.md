@@ -54,7 +54,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     DearMathCLI                  # interactive REPL
     ```
     In REPL/script mode you can assign variables (`rate = 0.07`, then
-    `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
+    `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
+    user values shadow the constants too (`pi = 3` makes `pi*2` = 6, and
+    `:forget pi` restores 3.14159...; only the imaginary unit `i` is reserved).
     and draw ASCII plots (`:plot a*sin(x)`, `:range -10 10`). Nonzero exit
     code on errors, so it composes in scripts/pipelines.
     `--json` gives machine-readable output (one JSON object per line) for

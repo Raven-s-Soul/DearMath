@@ -762,6 +762,78 @@ int main()
     expectLatex("-3", "-3");
     expectLatex("2^3^2", "2^{3^{2}}");
 
+    // Stored user variables shadow the x/y free names outside plots:
+    // 'x = 5' then 'x*2' evaluates 10; in plot mode x stays the axis.
+    {
+        std::map<std::string, double> vs = {{"x", 5.0}};
+        math::Expression e;
+        std::string err;
+        bool compiled = e.compile("x*2", false, &vs, err);
+        bool eok = false;
+        double got = compiled ? e.evaluate(0.0, eok) : 0.0;
+        if (!compiled || !eok || got != 10.0)
+        {
+            std::printf("FAIL  x=5 then x*2 -> got %g (%s)\n", got, err.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    x=5 shadows axis name in plain eval\n");
+
+        // and the error message now mentions assigning
+        math::Expression e2;
+        std::string err2;
+        if (e2.compile("x+1", false, nullptr, err2) || err2.find("x = 5") == std::string::npos)
+        {
+            std::printf("FAIL  unset x should hint assignment, got '%s'\n", err2.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    unset x error hints 'assign a value first'\n");
+    }
+
+    // User values shadow constants (MATLAB-style); forgetting restores them.
+    {
+        const double PI = 3.14159265358979323846;
+        std::map<std::string, double> vs = {{"pi", 3.0}, {"e", 10.0}};
+        math::Expression a, b, c;
+        std::string err;
+        bool okA = a.compile("pi*2", false, &vs, err);
+        bool okB = b.compile("e+1", false, &vs, err);
+        bool okC = c.compile("pi*2", false, nullptr, err);
+        bool f1 = false, f2 = false, f3 = false;
+        double va = okA ? a.evaluate(0.0, f1) : -1;
+        double vb = okB ? b.evaluate(0.0, f2) : -1;
+        double vc = okC ? c.evaluate(0.0, f3) : -1;
+        if (!(okA && f1 && va == 6.0) || !(okB && f2 && vb == 11.0) ||
+            !(okC && f3 && vc == 2.0 * PI))
+        {
+            std::printf("FAIL  constant shadowing: %g %g %g\n", va, vb, vc);
+            ++failures;
+        }
+        else
+            std::printf("ok    pi=3 shadows constant; unset restores 2*pi\n");
+    }
+
+    // "did you mean" suggestions for case slips and 1-edit slips.
+    {
+        math::Value a = math::evaluateExpression("Sin(1)");
+        math::Value b = math::evaluateExpression("sqr(3)");
+        if (a.ok || a.error.find("did you mean 'sin'") == std::string::npos)
+        {
+            std::printf("FAIL  Sin(1) hint: '%s'\n", a.error.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    Sin(1) -> did you mean 'sin'\n");
+        if (b.ok || b.error.find("did you mean 'sqrt'") == std::string::npos)
+        {
+            std::printf("FAIL  sqr(3) hint: '%s'\n", b.error.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    sqr(3) -> did you mean 'sqrt'\n");
+    }
+
     if (failures == 0)
     {
         std::printf("\nAll expression tests passed.\n");

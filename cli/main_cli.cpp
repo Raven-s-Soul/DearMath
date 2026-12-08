@@ -239,7 +239,7 @@ bool isName(const std::string &s)
 // Names the engine owns; assigning to them would only shadow confusingly.
 bool isReserved(const std::string &s)
 {
-    return s == "x" || s == "y" || s == "i" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    return s == "i"; // everything else is assignable; :forget restores
 }
 
 void printHelp()
@@ -698,7 +698,7 @@ int main(int argc, char **argv)
   "functions_matrix": ["det trace tr norm dot cross inv eye solve element(r,c,m)", "statistics over all elements: sum mean avg std stdev var median min max len"],
   "analysis_commands": {
     "note": "one-shot CLI does not run : commands; use the daemon store or mirror these with direct formulas",
-    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)"]
+    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)", ":vars", ":forget <name> (restore constants too)"]
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",

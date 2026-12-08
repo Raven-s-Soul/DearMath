@@ -1,6 +1,8 @@
 #include "expression.h"
 
 #include <cmath>
+#include <cctype>
+#include <algorithm>
 #include <set>
 #include <limits>
 #include <cstdio>
@@ -97,6 +99,7 @@ bool isVariadic(const std::string &name)
     return name == "min" || name == "max" || name == "pow" || name == "atan2";
 }
 
+
 double applyVariadic(const std::string &name, const std::vector<double> &a)
 {
     if (name == "pow")
@@ -123,6 +126,54 @@ const std::map<std::string, double> &constants()
         {"phi", 1.61803398874989484820},
     };
     return table;
+}
+// "did you mean?" hint for typos: case slips (Sin -> sin) and 1-edit slips
+// (sqr -> sqrt). Empty string = no convincing suggestion.
+std::string suggestName(const std::string &bad)
+{
+    std::vector<std::string> pool;
+    for (const auto &kv : unaryFunctions())
+        pool.push_back(kv.first);
+    for (const auto &kv : constants())
+        pool.push_back(kv.first);
+    for (const char *v : {"min", "max", "pow", "atan2"})
+        pool.emplace_back(v);
+
+    std::string low = bad;
+    for (auto &c : low)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const auto &n : pool)
+        if (n == low)
+            return n;
+
+    auto dist = [](const std::string &a, const std::string &b) {
+        std::vector<int> prev(b.size() + 1), cur(b.size() + 1);
+        for (size_t j = 0; j <= b.size(); ++j)
+            prev[j] = (int)j;
+        for (size_t i = 1; i <= a.size(); ++i)
+        {
+            cur[0] = (int)i;
+            for (size_t j = 1; j <= b.size(); ++j)
+            {
+                int sub = prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1);
+                cur[j] = std::min({sub, prev[j] + 1, cur[j - 1] + 1});
+            }
+            prev = cur;
+        }
+        return prev[b.size()];
+    };
+    std::string best;
+    int bestD = 2; // only <=1 edits qualifies
+    for (const auto &n : pool)
+    {
+        int dd = dist(low, n);
+        if (dd < bestD)
+        {
+            bestD = dd;
+            best = n;
+        }
+    }
+    return best;
 }
 
 //*
@@ -293,6 +344,33 @@ private:
         auto n = std::make_unique<Node>();
         n->kind = k;
         return n;
+    }
+
+    // Bake a stored user variable (complex-aware) as a Num node; null if unset.
+    std::unique_ptr<Node> bakeUserVar(const std::string &name)
+    {
+        if (cvars_)
+        {
+            auto cit = cvars_->find(name);
+            if (cit != cvars_->end())
+            {
+                auto n = make(Node::Num);
+                n->num = cit->second.real();
+                n->imag = cit->second.imag();
+                return n;
+            }
+        }
+        if (vars_)
+        {
+            auto vit = vars_->find(name);
+            if (vit != vars_->end())
+            {
+                auto n = make(Node::Num);
+                n->num = vit->second;
+                return n;
+            }
+        }
+        return nullptr;
     }
 
     std::unique_ptr<Node> parseExpression(std::string &error)
@@ -471,32 +549,43 @@ private:
                 }
                 else
                 {
-                    error = "Unknown function '" + n->name + "' at position " + std::to_string(t.pos);
+                    std::string sug = suggestName(n->name);
+                    error = "Unknown function '" + n->name + "' at position " + std::to_string(t.pos) +
+                            (sug.empty() ? "" : " (did you mean '" + sug + "'?)");
                     return nullptr;
                 }
                 return n;
             }
 
-            // Variable
+            // Plot/analysis free variables. A stored value SHADOWS the free
+            // binding outside plots: x = 5 then x+1 is 6, while plot/analysis
+            // expressions (allowX_) keep x/y as the free variable so
+            // ':plot sin(x)' stays an axis curve even if x is assigned.
             if (t.text == "x")
             {
-                if (!allowX_)
+                if (allowX_)
                 {
-                    error = "Variable 'x' is only allowed in plot expressions (use :plot <expression>)";
-                    return nullptr;
+                    auto n = make(Node::Var);
+                    return n;
                 }
-                auto n = make(Node::Var);
-                return n;
+                if (auto baked = bakeUserVar(t.text))
+                    return baked;
+                error = "Variable 'x' is only allowed in plot expressions (use :plot <expression>) "
+                        "or assign a value first (x = 5)";
+                return nullptr;
             }
             if (t.text == "y")
             {
-                if (!allowX_)
+                if (allowX_)
                 {
-                    error = "Variable 'y' is only allowed in analysis expressions (:solve, :ode, ...)";
-                    return nullptr;
+                    auto n = make(Node::VarY);
+                    return n;
                 }
-                auto n = make(Node::VarY);
-                return n;
+                if (auto baked = bakeUserVar(t.text))
+                    return baked;
+                error = "Variable 'y' is only allowed in analysis expressions (:solve, :ode, ...) "
+                        "or assign a value first (y = 5)";
+                return nullptr;
             }
             if (t.text == "v" && allowV_)
             {
@@ -513,6 +602,13 @@ private:
                 return n;
             }
 
+            // User variables FIRST: a stored value shadows a constant of the
+            // same name (MATLAB-style `pi = 3`), and `:forget pi` restores the
+            // constant because the shadow lives only in the variable store.
+            // ('i' is exempt: it is bound at token level, see above.)
+            if (auto baked = bakeUserVar(t.text))
+                return baked;
+
             // Constant
             auto it = constants().find(t.text);
             if (it != constants().end())
@@ -522,38 +618,15 @@ private:
                 return n;
             }
 
-            // Complex-valued user variable (baked with its imaginary part).
-            if (cvars_)
-            {
-                auto cit = cvars_->find(t.text);
-                if (cit != cvars_->end())
-                {
-                    auto n = make(Node::Num);
-                    n->num = cit->second.real();
-                    n->imag = cit->second.imag();
-                    return n;
-                }
-            }
-
-            // User-defined variable (value baked in at compile time).
-            if (vars_)
-            {
-                auto vit = vars_->find(t.text);
-                if (vit != vars_->end())
-                {
-                    auto n = make(Node::Num);
-                    n->num = vit->second;
-                    return n;
-                }
-            }
-
             if (symbolic_)
             {
                 auto n = make(Node::Var);
                 n->name = t.text;
                 return n;
             }
-            error = "Unknown identifier '" + t.text + "' at position " + std::to_string(t.pos);
+            std::string sug = suggestName(t.text);
+            error = "Unknown identifier '" + t.text + "' at position " + std::to_string(t.pos) +
+                    (sug.empty() ? "" : " (did you mean '" + sug + "'?)");
             return nullptr;
         }
 

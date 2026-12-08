@@ -1,5 +1,7 @@
-#include "console.h"
-#include "texmath.h"
+#include "console.h"
+
+#include "texmath.h"
+
 #include "imgui_impl_opengl3_loader.h" // stripped GL loader (defs live in the imgui backend TU)
 #include "calculus.h"
 #include "expression.h"
@@ -42,7 +44,11 @@ bool isName(const std::string &s)
 // Names owned by the engine: assigning to them would only shadow confusingly.
 bool isReservedName(const std::string &s)
 {
-    return s == "x" || s == "y" || s == "v" || s == "i" || s == "pi" || s == "e" || s == "tau" || s == "phi";
+    // Only 'i' is truly reserved: it is bound at token level (imaginary
+    // unit), so shadowing it would break complex literals. Everything else
+    // (x/y/v AND the constants pi/e/tau/phi) can be assigned — user values
+    // shadow constants — and restored with :forget.
+    return s == "i";
 }
 
 // Split "<expr> a b c": takes exactly 'count' whitespace-separated numbers
@@ -258,7 +264,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
-        logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
+        logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
+
         logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
         logger.log(out + ":daemon <port>|off|shutdown   share variables with a DearMathDaemon \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);

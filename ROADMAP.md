@@ -100,6 +100,16 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   ctest cli_tex covers headless formula -> PNG on all three CI OSes.
 - ✔ GUI: :tex <expr> console command typesets into a "Formula" window
   (RGBA -> one GL_TEXTURE_2D via imgui's stripped loader).
+- ✔ Free-variable ergonomics (user feedback 2026-12-08): x/y/v are NO LONGER
+  reserved names — `x = 5` then `x*2` evaluates 10. In plot/analysis
+  expressions (:plot, :solve, :ode...) x/y stay the free axis variable even
+  when assigned, so curves never break. Unknown identifiers/functions now
+  suggest ("Sin(1)" -> did you mean 'sin'?, "sqr" -> 'sqrt').
+- ✔ Reserved names (user request 2026-12-08): only `i` stays reserved (token-level
+  imaginary unit). x/y/v AND constants are assignable — user values SHADOW
+  constants (MATLAB-style `pi = 3`), resolution order is user vars -> constants;
+  `:forget pi` deletes the shadow and the constant comes back. x/y keep their
+  free-variable meaning inside plot/analysis expressions even when assigned.
 - ✔ Unit tests: expectLatex(...) pins the printer (fractions, powers, sqrt,
   abs, mod, implicit parens).
 - ✘ :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the
