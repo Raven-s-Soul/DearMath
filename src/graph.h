@@ -56,6 +56,7 @@ private:
     math::Expression compiled_;
     std::string compileError_;
     bool inputDirty_ = false;
+    bool showDeriv_ = false; // View menu: overlay f'(x) (numerical)
 
     VarStore *vars_ = nullptr;
     unsigned long long varsVersion_ = 0; // store version at last compile

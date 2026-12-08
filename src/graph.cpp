@@ -116,6 +116,7 @@ void Graph::drawMenu()
         if (ImGui::BeginMenu("View"))
         {
             ImGui::Checkbox("Auto-fit Y", &autoFitY_);
+            ImGui::Checkbox("Show f'(x)", &showDeriv_);
             if (ImGui::MenuItem("Reset view"))
                 resetView();
             ImGui::EndMenu();
@@ -286,20 +287,36 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
         }
 
         // Curve: break the path at NaN and at asymptote-sized jumps.
-        if (compiled_.isValid())
+        // A jump breaks when it spans more than a full panel with the two
+        // neighbours on opposite outside edges (asymptote signature), or is
+        // simply enormous (>3 panels): steep-but-continuous runs stay joined.
+        const double winY = yMax_ - yMin_;
+        auto breaksPath = [&](double y, double prevY)
         {
-            const ImColor curveCol(0.20f, 0.70f, 1.00f, 1.00f);
+            double jump = std::fabs(y - prevY);
+            if (jump > winY * 3.0)
+                return true;
+            if (jump > winY * 1.0)
+            {
+                bool yAbove = y > yMax_, yBelow = y < yMin_;
+                bool pAbove = prevY > yMax_, pBelow = prevY < yMin_;
+                if ((yAbove && pBelow) || (yBelow && pAbove))
+                    return true;
+            }
+            return false;
+        };
+        auto drawPolyline = [&](const std::vector<double> &vals, const ImColor &col, float thick)
+        {
             bool drawing = false;
             double prevY = 0.0;
             for (size_t i = 0; i < count; ++i)
             {
-                double y = samples_[i];
-                if (!std::isfinite(y) ||
-                    (drawing && std::fabs(y - prevY) > (yMax_ - yMin_) * 2.0))
+                double y = vals[i];
+                if (!std::isfinite(y) || (drawing && breaksPath(y, prevY)))
                 {
                     if (drawing)
                     {
-                        dl->PathStroke(curveCol, ImDrawFlags_None, 1.5f);
+                        dl->PathStroke(col, ImDrawFlags_None, thick);
                         drawing = false;
                     }
                     continue;
@@ -310,7 +327,45 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
                 prevY = y;
             }
             if (drawing)
-                dl->PathStroke(curveCol, ImDrawFlags_None, 1.5f);
+                dl->PathStroke(col, ImDrawFlags_None, thick);
+        };
+        if (compiled_.isValid())
+            drawPolyline(samples_, ImColor(0.20f, 0.70f, 1.00f, 1.00f), 1.5f);
+
+        // Optional derivative curve f'(x): central differences on the same
+        // column grid, dimmer green, same break logic.
+        if (showDeriv_ && compiled_.isValid())
+        {
+            const double hd = std::max((xMax_ - xMin_) * 1e-4, 1e-9);
+            std::vector<double> deriv(count, std::nan(""));
+            for (size_t i = 0; i < count; ++i)
+            {
+                double x = xMin_ + (double(i) + 0.5) * gx;
+                bool a = false, b = false;
+                double y1 = compiled_.evaluate(x - hd, a);
+                double y2 = compiled_.evaluate(x + hd, b);
+                if (a && b && std::isfinite(y1) && std::isfinite(y2))
+                    deriv[i] = (y2 - y1) / (2.0 * hd);
+            }
+            drawPolyline(deriv, ImColor(0.45f, 0.85f, 0.45f, 0.80f), 1.2f);
+        }
+
+        // Legend (top-left inside the canvas).
+        if (compiled_.isValid())
+        {
+            float lx = canvasPos.x + 8.0f, ly = canvasPos.y + 6.0f;
+            auto legendRow = [&](const ImVec4 &col, const char *label)
+            {
+                dl->AddLine(ImVec2(lx, ly + fontSize * 0.5f), ImVec2(lx + 22.0f, ly + fontSize * 0.5f),
+                            ImColor(col.x, col.y, col.z, col.w), 2.0f);
+                dl->AddText(ImVec2(lx + 28.0f, ly), ImColor(1.0f, 1.0f, 1.0f, 0.80f), label);
+                ly += fontSize + 4.0f;
+            };
+            legendRow(ImVec4(0.20f, 0.70f, 1.00f, 1.0f), "y = f(x)");
+            if (showDeriv_)
+                legendRow(ImVec4(0.45f, 0.85f, 0.45f, 0.8f), "f'(x)");
+            if (!series_.empty())
+                legendRow(ImVec4(1.00f, 0.60f, 0.20f, 1.0f), ":ode series");
         }
 
         // Overlay: computed point series (:ode solutions), orange.
