@@ -57,10 +57,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   carry the failing position so an agent can self-correct.
 - ✔ Small single-purpose modules (expression / matrix / calculus / vars) with
   unit tests as the executable spec — safe surface for AI-driven changes.
-- ✘ The daemon protocol below doubles as the agent-facing live API
-  (WATCH/CHANGED = push toward subscribers).
-- ✘ Machine-readable help (`:help --json` / `--commands`) to auto-generate
-  tool schemas.
+- ✔ The daemon protocol doubles as the agent-facing live API
+  (WATCH/CHANGED = push toward subscribers; CLI/GUI join as plain clients).
+- ✔ `--schema` prints a machine-readable capability manifest (syntax,
+  function lists, result/error JSON schema, daemon protocol) so an agent can
+  auto-generate tool schemas.
 
 ### Variable store daemon (separate small project, same repo or sibling)
 - ✔ Localhost-only background app (`DearMathDaemon`, std + sockets only): the

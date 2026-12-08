@@ -52,6 +52,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     echo "x^2 = bad" | DearMathCLI --json -
     {"ok":false,"input":"x^2 = bad","kind":"var","error":"..."}
     ```
+    `DearMathCLI --schema` prints a machine-readable capability manifest
+    (syntax, function lists, JSON schemas, daemon protocol) that an AI
+    agent can turn directly into tool definitions.
     The same engine serves the GUI, the CLI and the planned localhost daemon,
     so a human, a shell pipeline and an AI agent all talk to one math core.
 
