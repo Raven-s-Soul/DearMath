@@ -43,6 +43,8 @@ public:
 
 private:
     void drawMenu();
+    void exportPng(); // View menu -> save current expression/view as PNG
+    std::string exportMsg_;
     void drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize);
     void handleInteraction(const ImVec2 &canvasPos, const ImVec2 &canvasSize);
     void resetView();

@@ -16,6 +16,8 @@ add_executable(${PROJECT_NAME}
     calculus.h
     logger.cpp
     logger.h
+    plotpng.cpp
+    plotpng.h
     vars.h
     variables.cpp
     variables.h

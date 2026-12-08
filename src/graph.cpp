@@ -1,4 +1,7 @@
 #include "graph.h"
+#include "plotpng.h"
+
+#include <fstream>
 
 #include <algorithm>
 #include <limits>
@@ -94,6 +97,12 @@ void Graph::draw(bool *p_open)
 
     if (!exprText_.empty() && !compileError_.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "%s", compileError_.c_str());
+    if (!exportMsg_.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", exportMsg_.c_str());
+        exportMsg_.clear();
+    }
 
     drawCanvas(ImGui::GetCursorScreenPos(), ImGui::GetContentRegionAvail());
 
@@ -111,8 +120,36 @@ void Graph::drawMenu()
                 resetView();
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("Export"))
+        {
+            if (ImGui::MenuItem("Save PNG"))
+                exportPng();
+            ImGui::EndMenu();
+        }
         ImGui::EndMenuBar();
     }
+}
+
+void Graph::exportPng()
+{
+    if (!compiled_.isValid())
+    {
+        exportMsg_ = "nothing plotted to export";
+        return;
+    }
+    plot::Range r;
+    r.xmin = xMin_;
+    r.xmax = xMax_;
+    std::string err;
+    const bool ok = plot::saveCurvePng(
+        "dearmath_plot.png",
+        [&](double x) {
+            bool eok = false;
+            double y = compiled_.evaluate(x, eok);
+            return eok ? y : std::numeric_limits<double>::quiet_NaN();
+        },
+        r, err);
+    exportMsg_ = ok ? "saved dearmath_plot.png" : ("export failed: " + err);
 }
 
 void Graph::handleInteraction(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
