@@ -89,7 +89,7 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   - `:plot` again to add, `:plot <name> <expr>` to target a named graph,
   - click a variable to plot a vector/matrix directly.
 - ✘ Graph tabs or a small graph list in the Graph window menu.
-- ✘ Legend showing which color is which expression.
+- ✔ Legend in the canvas labeling f(x) / f'(x) / :ode series lines.
 
 ### Console / UX
 - ✘ Tab-completion for functions, constants and variable names.
@@ -98,10 +98,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✘ Multi-line input for matrix literals.
 
 ### Graph window
-- ✘ Break detection tuning: tan(x)/1/x can still draw near-vertical connectors
-  at extreme zoom.
+- ✔ Break detection: asymptote signature (opposite outside edges / >3-panel
+  jump) replaces the fixed 2-panel threshold; steep continuous runs stay joined.
 - ✘ Ticks with smart labels (pi/2, pi... on trig zoom).
-- ✘ Optional derivative curve f'(x) as a second, dimmer line.
+- ✔ Optional f'(x) overlay (View menu): central differences per column,
+  dim green, same break logic as the main curve.
 - ✔ Export plot as PNG: `src/plotpng` renders headless (no GL readback) —
   CLI `--plot file.png "expr" --range a b`; GUI export button reuses it.
 
