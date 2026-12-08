@@ -3,6 +3,7 @@
 #include "matrix.h"
 #include "logger.h"
 
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -20,6 +21,20 @@ std::string valueText(const VarStore::Entry &e)
         return math::formatMatrix(e.matrix);
     if (e.kind == VarStore::Kind::Complex)
         return math::formatComplex(e.cvalue.real(), e.cvalue.imag());
+    return math::formatNumber(e.value);
+}
+
+// LaTeX form of a stored value (matrix -> bmatrix, complex -> a + bi).
+std::string latexText(const VarStore::Entry &e)
+{
+    if (e.kind == VarStore::Kind::Matrix)
+        return math::matrixToLatex(e.matrix);
+    if (e.kind == VarStore::Kind::Complex)
+    {
+        const double re = e.cvalue.real(), im = e.cvalue.imag();
+        return math::formatNumber(re) + (im >= 0.0 ? " + " : " - ") +
+               math::formatNumber(std::fabs(im)) + "i";
+    }
     return math::formatNumber(e.value);
 }
 } // anonymous namespace
@@ -102,6 +117,15 @@ void VariablesWindow::draw(VarStore &store, Logger &logger, bool *p_open)
             ImGui::EndPopup();
             ImGui::End();
             return;
+        }
+
+        // "Typeset in log": pushes the value's LaTeX into the console log as a
+        // rich line, so it gets the [TeX] inline render (bmatrix for matrices).
+        {
+            const VarStore::Entry &ent = store.all().find(editName_)->second;
+            const std::string tex = latexText(ent);
+            if (!tex.empty() && ImGui::Button("Typeset in log"))
+                logger.logMath("  " + editName_ + " = " + tex + " \n", tex, "", colEdit);
         }
 
         const bool isMatrixVar = store.isMatrix(editName_);

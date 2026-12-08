@@ -186,6 +186,24 @@ std::string formatMatrix(const Matrix &m)
     s += "]";
     return s;
 }
+// LaTeX for typesetting: real bracketed matrix via MicroTeX bmatrix env.
+std::string matrixToLatex(const Matrix &m)
+{
+    std::string s = "\\begin{bmatrix} ";
+    for (int r = 0; r < m.rows; ++r)
+    {
+        for (int c = 0; c < m.cols; ++c)
+        {
+            s += formatNumber(m.at(r, c));
+            if (c + 1 < m.cols)
+                s += " & ";
+        }
+        if (r + 1 < m.rows)
+            s += " \\\\ ";
+    }
+    s += " \\end{bmatrix}";
+    return s;
+}
 
 //
 //* Operators

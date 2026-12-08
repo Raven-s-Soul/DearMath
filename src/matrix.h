@@ -26,7 +26,10 @@ struct Matrix
 bool parseArrayLiteral(const std::string &src, Matrix &out, std::string &error);
 
 // Formats as "[1, 2; 3, 4]" — rows separated by ';'.
-std::string formatMatrix(const Matrix &m);
+std::string formatMatrix(const Matrix &m);
+
+// LaTeX typeset form ([[1,2],[3,4]] -> \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}).
+std::string matrixToLatex(const Matrix &m);
 
 // Element-wise ops: false + error on dimension mismatch.
 bool matAdd(const Matrix &a, const Matrix &b, Matrix &out, std::string &error);

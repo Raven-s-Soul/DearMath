@@ -791,6 +791,25 @@ int main()
             std::printf("ok    unset x error hints 'assign a value first'\n");
     }
 
+    // matrixToLatex(): bmatrix typeset form.
+    {
+        math::Matrix m;
+        std::string perr;
+        if (math::parseArrayLiteral("[[1,2],[3,4]]", m, perr))
+        {
+            std::string tex = math::matrixToLatex(m);
+            std::string want = "\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}";
+            if (tex != want)
+            {
+                std::printf("FAIL  matrixToLatex: got [%s] want [%s]\n", tex.c_str(), want.c_str());
+                ++failures;
+            }
+            else
+                std::printf("ok    matrixToLatex -> bmatrix\n");
+        }
+        else { std::printf("FAIL  matrixToLatex parse\n"); ++failures; }
+    }
+
     // steps(): the :steps evaluation trace.
     {
         auto trace = [](const char *src) {

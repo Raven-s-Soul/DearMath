@@ -202,17 +202,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   help updated; ctest cli_steps; E2E via agent exec/read-back verified.
 - ✘ Steps for :diff (sum/product/chain rule applications traced from the symbolic
   derivative) and later for :solve.
-- ✘ CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.
-- ✘ Stretch: LaTeX in the Variables popup and named-graph labels.
-- :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the
-  console logs a plain-text chain and a Steps window renders each step as LaTeX.
-- Steps for :diff (sum/product/chain rule applications traced from the symbolic
-  derivative) and later for :solve.
-- CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.
+- ✔ Typeset values from the Variables popup: "Typeset in log" button puts the
+  value's LaTeX into the console log as a rich line (matrix -> real bmatrix via
+  math::matrixToLatex, complex -> a + bi), rendered by the same [TeX] toggle.
+  Remaining stretch: named-graph labels.
 - ✔ CI/ctest headless render test (formula -> PNG via plotpng, no display).
-- ✘ Steps window: render each {rule, before, after} rewrite as LaTeX using the
-  same texmath pipeline (texture list), click-to-copy the LaTeX source.
-- Stretch: LaTeX in the Variables popup and named-graph labels.
 
 ### Multiple graphs
 - ✘ Several graphs open at once, each with its own expression, view range and color.
