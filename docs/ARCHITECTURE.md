@@ -30,6 +30,10 @@ daemon/client.h/.cpp  synchronous line-protocol CLIENT (dmd::Client),
                     shared by CLI (--daemon <port>: daemon is the store,
                     local mirror via daemonPull) and the GUI console
                     (:daemon <port>: assignments/forget mirror to it).
+src/plotpng.h/.cpp  dependency-free software plotter: samples f(x), draws
+                    axes/grid/curve with asymptote pen-lift into RGB8, and
+                    writes a real PNG (stored-deflate, hand CRC32/Adler32).
+                    CLI --plot uses it headless; GUI export reuses it.
 ```
 
 ## Targets

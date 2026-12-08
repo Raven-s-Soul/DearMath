@@ -76,6 +76,7 @@ add_executable(DearMathCLI
     cli/main_cli.cpp
     src/expression.cpp
     src/matrix.cpp
+    src/plotpng.cpp
     daemon/client.cpp
 )
 
@@ -91,6 +92,7 @@ add_test(NAME expression COMMAND test_expression)
 add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
 add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")
 add_test(NAME cli_stats COMMAND DearMathCLI --json "mean([[2,4],[4,4],[5,5]])")
+add_test(NAME cli_plot COMMAND DearMathCLI --json --plot cli_plot_test.png "sin(x) * exp(-x/10)")
 
 # !Daemon: localhost variable store, std + sockets only (no GUI deps)
 add_executable(DearMathDaemon daemon/main_daemon.cpp)

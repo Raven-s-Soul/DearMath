@@ -102,7 +102,8 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   at extreme zoom.
 - ✘ Ticks with smart labels (pi/2, pi... on trig zoom).
 - ✘ Optional derivative curve f'(x) as a second, dimmer line.
-- ✘ Export plot as PNG (framebuffer readback).
+- ✔ Export plot as PNG: `src/plotpng` renders headless (no GL readback) —
+  CLI `--plot file.png "expr" --range a b`; GUI export button reuses it.
 
 ## Engineering / hygiene
 - ✔ Event-driven render loop (sleeps when idle; detached multi-viewport windows

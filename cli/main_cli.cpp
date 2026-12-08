@@ -10,6 +10,7 @@
 // (:help, :vars, :forget, :plot, :range, :quit).
 
 #include "../src/expression.h"
+#include "../src/plotpng.h"
 #include "../src/matrix.h"
 #include "../daemon/client.h"
 
@@ -597,6 +598,9 @@ int main(int argc, char **argv)
     // running DearMathDaemon the variable store for this session.
     std::vector<char *> args;
     int daemonPort = 0;
+    std::string plotPath;
+    plot::Range plotRange;
+    bool haveRange = false;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp(argv[i], "--json") == 0)
@@ -607,6 +611,18 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--daemon") == 0 && i + 1 < argc)
         {
             daemonPort = std::atoi(argv[++i]);
+            continue;
+        }
+        if (std::strcmp(argv[i], "--plot") == 0 && i + 1 < argc)
+        {
+            plotPath = argv[++i];
+            continue;
+        }
+        if (std::strcmp(argv[i], "--range") == 0 && i + 2 < argc)
+        {
+            plotRange.xmin = std::atof(argv[++i]);
+            plotRange.xmax = std::atof(argv[++i]);
+            haveRange = true;
             continue;
         }
         args.push_back(argv[i]);
@@ -633,11 +649,11 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
-    "kind": "value | var | matrix",
+    "kind": "value | var | matrix | file",
     "value": "<formatted text>",
     "real": "number or null (NaN/inf)",
     "imag": "number or null",
@@ -673,7 +689,9 @@ int main(int argc, char **argv)
                     "  --json    machine-readable output: one JSON object per line\n"
                     "            {\"ok\":bool,\"input\":..,\"kind\":\"value|var\",\"value\":\"..\",\"real\":..,\"imag\":..}\n"
                     "            errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n"
-                    "  --daemon  use a running DearMathDaemon as the variable store\n");
+                    "  --daemon  use a running DearMathDaemon as the variable store\n"
+                    "  --plot <file.png> [expr in x]   render f(x) to a PNG file\n"
+                    "  --range <min> <max>            x window for --plot (default -10 10)\n");
         printHelp();
         return 0;
     }
@@ -686,6 +704,48 @@ int main(int argc, char **argv)
         {
             expr += " ";
             expr += args[i];
+        }
+        if (!plotPath.empty())
+        {
+            // Plot mode: one-shot render of f(x) to a PNG (no display).
+            math::Expression e;
+            std::string perr;
+            if (!e.compile(expr, true, perr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(perr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", perr.c_str());
+                return 1;
+            }
+            if (!haveRange)
+            {
+                plotRange.xmin = -10.0;
+                plotRange.xmax = 10.0;
+            }
+            std::string werr;
+            bool ok = plot::saveCurvePng(
+                plotPath,
+                [&](double x) {
+                    bool eok = false;
+                    double y = e.evaluate(x, eok);
+                    return eok ? y : std::numeric_limits<double>::quiet_NaN();
+                },
+                plotRange, werr);
+            if (g_json)
+                std::printf("{\"ok\":%s,\"input\":\"%s\",\"kind\":\"file\",\"value\":\"%s\"%s}\n",
+                            ok ? "true" : "false", jsonEscape(expr).c_str(), jsonEscape(plotPath).c_str(),
+                            ok ? "" : (",\"error\":\"" + jsonEscape(werr) + "\"").c_str());
+            if (!ok)
+            {
+                if (!g_json)
+                    std::fprintf(stderr, "%s\n", werr.c_str());
+                return 1;
+            }
+            if (!g_json)
+                std::printf("wrote %s\n", plotPath.c_str());
+            return 0;
         }
         // Matrix layer first when the text uses array literals
         // (g_mats is always empty in one-shot mode).
