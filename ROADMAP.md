@@ -123,6 +123,22 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   Status end-of-day 2026-12-08: GCC build green, 93 unit oks, ctest 7/7.
   STILL PENDING before claiming done: MSVC local gate (build-msvc), visual GUI
   check (does the dim TAB line + cycling feel right), then commit+push CI run.
+
+- ✱ Planned (user feedback 2026-12-08): inline LaTeX + actions in the log, not
+  only in the Formula window. Design agreed from the ask:
+  * Rich log entries: Logger lines gain optional metadata {latex, sourceExpr}.
+    Every successful plain evaluation gets its toLatex() attached (cheap, text
+    only); :tex attaches the typeset one.
+  * Per-line action buttons in Logger::draw: [TeX] toggles an inline typeset
+    image under that line (same texmath render -> GL texture path as the
+    Formula window; textures cached on the entry, freed on :clear), and
+    [plot] feeds the line's expression as f(x) to the Graph window and shows
+    it. This is the "see both versions / click to plot" the user asked for.
+  * Both versions always available: plain text stays the log line itself;
+    typeset is the toggle -> no duplication, log stays compact/scrollable.
+  * Watch-outs: Logger currently stores {text,color} pairs only -> small
+    refactor; image height inside a scrolling text log needs ImGui::Image
+    with proper cursor spacing; texture lifetime vs :clear and context loss.
   PITFALL hit: knownNames() had to be defined AFTER the '} // anonymous
   namespace' line in expression.cpp (inside the anon namespace it gets internal
   linkage -> 'undefined reference to math::knownNames[abi:cxx11]').
