@@ -7,6 +7,7 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:   # manual run; bump the matrix locally if a full sweep is ever needed
 
 jobs:
   build:
@@ -22,19 +23,23 @@ jobs:
       # 3. <macOS-latest, Release, latest Clang compiler toolchain on the default runner image, default generator>
       #
       # To add more build types (Release, Debug, RelWithDebInfo, etc.) customize the build_type list.
+      # Cost policy (2026-12-08): CI runs Ubuntu only. macOS runners cost 10x
+      # and Windows is covered locally: the MSVC gate (VS BuildTools,
+      # cmake -B build-msvc + --build) runs on the dev machine before every push.
+      # Use workflow_dispatch + the commented matrix below for a full sweep.
       matrix:
-        os: [ubuntu-latest, windows-latest, macOS-latest]
+        os: [ubuntu-latest]
         build_type: [Release]
         include:
           - os: ubuntu-latest
             c_compiler: gcc
             cxx_compiler: g++
-          - os: windows-latest
-            c_compiler: cl
-            cxx_compiler: cl
-          - os: macOS-latest
-            c_compiler: clang
-            cxx_compiler: clang++
+        #  - os: windows-latest
+        #    c_compiler: cl
+        #    cxx_compiler: cl
+        #  - os: macOS-latest
+        #    c_compiler: clang
+        #    cxx_compiler: clang++
 
     steps:
     - uses: actions/checkout@v4

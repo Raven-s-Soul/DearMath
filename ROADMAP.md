@@ -113,8 +113,9 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - Steps for :diff (sum/product/chain rule applications traced from the symbolic
   derivative) and later for :solve.
 - CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.
-- CI: FreeType dev packages in all three matrix jobs; headless render test
-  (formula -> PNG via the existing plotpng writer) guarded by build option.
+- ✔ CI/ctest headless render test (formula -> PNG via plotpng, no display).
+- ✘ Steps window: render each {rule, before, after} rewrite as LaTeX using the
+  same texmath pipeline (texture list), click-to-copy the LaTeX source.
 - Stretch: LaTeX in the Variables popup and named-graph labels.
 
 ### Multiple graphs
@@ -147,8 +148,11 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ First-run tiled layout (V3): Variables full-height left column, Logs +
   Console stacked in the middle, Graph right. Delete imgui.ini (or bump
   the DearMathLayout marker) to get it back.
-- ✔ CI runs the unit tests on all three OS jobs (ctest in every matrix entry;
-  all green).
+- ✔ CI runs the unit tests headless (ctest in every matrix entry).
+- ✔ Cost policy (2026-12-08, user): CI matrix is Ubuntu-only. macOS ran ~10x
+  the cost ($2.73 vs $0.06/run); Windows is covered by the local MSVC gate
+  (VS BuildTools, build-msvc/ — run before every push instead). Full sweeps
+  stay available via workflow_dispatch + the commented matrix in main.yaml.
 - ✘ Split expression engine into its own static lib target shared by app + tests
   (currently both compile the .cpp directly).
 - ✘ CI artifact upload of built binaries per OS.
