@@ -37,7 +37,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     display involved — an AI agent can produce and attach figures headless.
     The same module backs the GUI's graph view export.
 
-•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f)
+•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
 
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```

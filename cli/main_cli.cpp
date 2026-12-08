@@ -672,7 +672,7 @@ int main(int argc, char **argv)
   "functions_matrix": ["det trace tr norm dot cross inv eye solve element(r,c,m)", "statistics over all elements: sum mean avg std stdev var median min max len"],
   "analysis_commands": {
     "note": "one-shot CLI does not run : commands; use the daemon store or mirror these with direct formulas",
-    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":roots", ":range"]
+    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range"]
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",

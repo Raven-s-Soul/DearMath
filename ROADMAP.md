@@ -42,7 +42,7 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   constant folding; output re-parses to the same value (test-enforced).
 - ✔ Second-order ODE: `:ode2 <f(x,y,v)> x0 y0 v0 x1 h` (y'' = f as the
   first-order pair y'=v, v'=f; fixed-step RK4, y and y' reported).
-- ✘ ODE systems beyond second order (y1' = y2 style chains) and symbolic
+- ✔ ODE systems beyond second order: ':sys f1 ; f2 ; ... x0 x1 h y01 ...'\n  (RK4 on the state vector, first component drawn as the orange series).\n- ✘ Symbolic
   integrals (∫f as a plottable expression).
 - ✘ Adaptive step size (RK45) and stiffness handling for :ode.
 

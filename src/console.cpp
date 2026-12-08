@@ -256,6 +256,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
+        logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
         logger.log(out + ":daemon <port>|off   share variables with a DearMathDaemon \n", colInfo);
         logger.log(out + ":range a b c d   set graph range xmin xmax ymin ymax \n", colInfo);
         return;
@@ -324,6 +325,89 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             out += "Deleted " + name + " \n";
             logger.log(out, colInfo);
         }
+        return;
+    }
+
+    if (cmd == ":sys")
+    {
+        // First-order system: ':sys f1 ; f2 ; ... x0 x1 h y01 y02 ...'
+        // Expressions may use x and y1..yN (N = number of segments).
+        std::string argstr = trim(input.substr(cmd.size()));
+        std::vector<std::string> segs;
+        std::string seg;
+        for (char c : argstr)
+        {
+            if (c == ';')
+            {
+                segs.push_back(trim(seg));
+                seg.clear();
+            }
+            else
+                seg += c;
+        }
+        segs.push_back(trim(seg));
+        if (segs.size() < 2)
+        {
+            out += "Usage: :sys f1 ; f2 ; ... x0 x1 h y01 y02 ...\n"
+                   "  (each f may use x and y1..yN; one y0 per equation)\n";
+            logger.log(out, colError);
+            return;
+        }
+        std::string last = segs.back();
+        segs.pop_back();
+        std::istringstream nums(last);
+        std::vector<double> tail;
+        double v = 0.0;
+        while (nums >> v)
+            tail.push_back(v);
+        const size_t n = segs.size();
+        if (tail.size() != 3 + n || n > 8)
+        {
+            out += ":sys needs exactly x0 x1 h and one y0 per equation (" +
+                   std::to_string(n) + " equations -> " + std::to_string(3 + n) +
+                   " numbers)\n";
+            logger.log(out, colError);
+            return;
+        }
+        const double xs0 = tail[0], xs1 = tail[1], hs = tail[2];
+        std::vector<double> ys0(tail.begin() + 3, tail.end());
+
+        // Each stage re-bakes y1..yN into fresh compiles (the engine binds
+        // user variables at compile time; parsing small exprs is cheap).
+        std::vector<std::function<double(double, const std::vector<double> &)>> sysFns;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const std::string segText = segs[i];
+            sysFns.push_back([segText](double x, const std::vector<double> &ys) {
+                std::map<std::string, double> varsMap;
+                for (size_t j = 0; j < ys.size(); ++j)
+                    varsMap["y" + std::to_string(j + 1)] = ys[j];
+                math::Expression e;
+                std::string eerr;
+                if (!e.compile(segText, true, &varsMap, eerr))
+                    return std::numeric_limits<double>::quiet_NaN();
+                bool ok = false;
+                double val = e.evaluate(x, ok);
+                return ok ? val : std::numeric_limits<double>::quiet_NaN();
+            });
+        }
+        calc::SysResult sys = calc::solveOdeSystem(sysFns, xs0, ys0, xs1, hs);
+        if (!sys.ok)
+        {
+            out += ":sys: " + sys.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        out += "System solution at x = " + math::formatNumber(xs1) + ":\n";
+        for (size_t i = 0; i < n; ++i)
+            out += "  y" + std::to_string(i + 1) + " = " + math::formatNumber(sys.finals[i]) + "\n";
+        if (!sys.points.empty())
+        {
+            graph.setSeries(sys.points[0]); // first component drawn in orange
+            std::string gerr;
+            (void)gerr;
+        }
+        logger.log(out, colInfo);
         return;
     }
 

@@ -264,4 +264,88 @@ OdeResult solveOde2(const std::function<double(double, double, double)> &f,
     return r;
 }
 
+
+SysResult solveOdeSystem(const std::vector<std::function<double(double, const std::vector<double> &)>> &fs,
+                         double x0, const std::vector<double> &y0,
+                         double x1, double h)
+{
+    SysResult r;
+    const size_t n = y0.size();
+    if (n == 0 || fs.size() != n)
+    {
+        r.error = "system needs one derivative function per state variable";
+        return r;
+    }
+    if (!(h > 0.0) || x0 == x1)
+    {
+        r.error = "invalid integration interval/step";
+        return r;
+    }
+    const double dir = (x1 > x0) ? 1.0 : -1.0;
+    const long steps = (long)std::llround(std::fabs(x1 - x0) / h);
+    if (steps < 1 || steps > 200000)
+    {
+        r.error = "step count out of bounds (1..200000)";
+        return r;
+    }
+    const double hs = dir * std::fabs(x1 - x0) / double(steps);
+
+    std::vector<double> y = y0;
+    std::vector<double> k1(n), k2(n), k3(n), k4(n), tmp(n);
+    auto finiteAll = [&](const std::vector<double> &v)
+    {
+        for (double x : v)
+            if (!std::isfinite(x))
+                return false;
+        return true;
+    };
+
+    r.points.resize(n);
+    for (size_t i = 0; i < n; ++i)
+        r.points[i].reserve(steps + 1);
+    auto record = [&](double x)
+    {
+        for (size_t i = 0; i < n; ++i)
+            r.points[i].emplace_back(x, y[i]);
+    };
+    double x = x0;
+    record(x);
+
+    for (long s = 0; s < steps; ++s)
+    {
+        for (size_t i = 0; i < n; ++i) k1[i] = fs[i](x, y);
+        for (size_t i = 0; i < n; ++i) tmp[i] = y[i] + 0.5 * hs * k1[i];
+        for (size_t i = 0; i < n; ++i) k2[i] = fs[i](x + 0.5 * hs, tmp);
+        for (size_t i = 0; i < n; ++i) tmp[i] = y[i] + 0.5 * hs * k2[i];
+        for (size_t i = 0; i < n; ++i) k3[i] = fs[i](x + 0.5 * hs, tmp);
+        for (size_t i = 0; i < n; ++i) tmp[i] = y[i] + hs * k3[i];
+        for (size_t i = 0; i < n; ++i) k4[i] = fs[i](x + hs, tmp);
+
+        for (size_t i = 0; i < n; ++i)
+        {
+            if (!std::isfinite(k1[i]) || !std::isfinite(k2[i]) ||
+                !std::isfinite(k3[i]) || !std::isfinite(k4[i]))
+            {
+                r.error = "solution blew up at x = " + std::to_string(x);
+                r.points.clear();
+                return r;
+            }
+        }
+        for (size_t i = 0; i < n; ++i)
+            y[i] += hs * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]) / 6.0;
+        x += hs;
+        if (!finiteAll(y))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+        record(x);
+    }
+
+    r.finals = y;
+    r.ok = true;
+    return r;
+}
+
 } // namespace calc

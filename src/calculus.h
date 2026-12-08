@@ -51,4 +51,18 @@ OdeResult solveOde2(const std::function<double(double, double, double)> &f,
                     double x0, double y0, double v0, double x1, double h,
                     double &finalV);
 
+// First-order system y' = f(x, y) with N state variables (y1'..yN'),
+// fixed-step RK4 on the state vector. fs[i] computes yi' from (x, y).
+// points[i] is the (x, yi(x)) trace of component i; finals[i] = yi(x1).
+struct SysResult
+{
+    bool ok = false;
+    std::string error;
+    std::vector<std::vector<std::pair<double, double>>> points; // per component
+    std::vector<double> finals;
+};
+SysResult solveOdeSystem(const std::vector<std::function<double(double, const std::vector<double> &)>> &fs,
+                         double x0, const std::vector<double> &y0,
+                         double x1, double h);
+
 } // namespace calc

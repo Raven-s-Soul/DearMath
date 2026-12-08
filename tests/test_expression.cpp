@@ -427,6 +427,20 @@ int main()
             [](double, double y, double) { return -y; }, 0.0, 1.0, 0.0, PI2, 0.01, fv);
         bool ode2Ok = o2.ok && closeTo(o2.value, 0.0, 1e-6) && closeTo(fv, -1.0, 1e-6);
 
+        // First-order system: harmonic oscillator as y1'=y2, y2'=-y1.
+        std::vector<std::function<double(double, const std::vector<double> &)>> sysFns = {
+            [](double, const std::vector<double> &y) { return y[1]; },
+            [](double, const std::vector<double> &y) { return -y[0]; },
+        };
+        calc::SysResult sys = calc::solveOdeSystem(sysFns, 0.0, std::vector<double>{1.0, 0.0}, PI2, 0.01);
+        bool sysOk = sys.ok && sys.finals.size() == 2 &&
+                     closeTo(sys.finals[0], 0.0, 1e-6) && closeTo(sys.finals[1], -1.0, 1e-6) &&
+                     sys.points.size() == 2 && sys.points[0].size() > 150;
+        // Size mismatch must be rejected.
+        calc::SysResult sysBad = calc::solveOdeSystem(
+            sysFns, 0.0, std::vector<double>{1.0}, PI2, 0.01);
+        bool sysReject = !sysBad.ok;
+
         math::Expression ev;
         std::string verr;
         bool vCompiled = ev.compile("y + v", true, true, nullptr, verr);
@@ -436,12 +450,12 @@ int main()
         math::Expression e2;
         std::string e2err;
         bool vRejected = !e2.compile("v*2", false, e2err); // plain console mode
-        if (ode2Ok && vBound && vRejected)
-            std::printf("ok  second-order ode + engine v binding\n");
+        if (ode2Ok && sysOk && sysReject && vBound && vRejected)
+            std::printf("ok  second-order ode + ode system + engine v binding\n");
         else
         {
-            std::printf("FAIL  ode2/v (ode2=%d bound=%d rejected=%d)\n",
-                        ode2Ok, vBound, vRejected);
+            std::printf("FAIL  ode2/sys/v (ode2=%d sys=%d sysrej=%d bound=%d rejected=%d)\n",
+                        ode2Ok, sysOk, sysReject, vBound, vRejected);
             ++failures;
         }
     }
