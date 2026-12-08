@@ -139,6 +139,27 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   * Watch-outs: Logger currently stores {text,color} pairs only -> small
     refactor; image height inside a scrolling text log needs ImGui::Image
     with proper cursor spacing; texture lifetime vs :clear and context loss.
+
+- ✱ Planned (user feedback 2026-12-08): typeset natural math input AND raw LaTeX.
+  Note: the "no real LaTeX" case already works today — :tex ((2a)^x)/sin(x)
+  goes AST -> LaTeX -> rendered fraction via the single pipeline. What is
+  MISSING is the raw-LaTeX path in the GUI (CLI --tex already has it):
+  * if the :tex argument contains a backslash-command, skip the expression
+    parser and hand it to MicroTeX directly ("raw" mode); MicroTeX errors
+    surface as console errors.
+  * Same dual path for the log-line [TeX] toggle above.
+- ✱ Planned (user feedback 2026-12-08): LIVE agent assist — an AI agent feeds
+  values into the app WHILE a human is using it. Building blocks exist
+  (DearMathDaemon SET/GET/DEL/WATCH + GUI :daemon with push/pull); what is
+  missing is the LIVE part:
+  * when connected (:daemon <port>), the GUI pulls the daemon store
+    periodically (~2-4 s, or WATCH push if the client supports it) so
+    agent-side SETs appear in the Variables window and are usable in the
+    next evaluation without reconnecting.
+  * conflict policy: last-writer-wins per key; a console banner ("daemon
+    updated: a, b") so the human notices the agent's edits.
+  * document in README "Agent mode": SET from any process = live hand-off
+    into the human session (user assignments already push out).
   PITFALL hit: knownNames() had to be defined AFTER the '} // anonymous
   namespace' line in expression.cpp (inside the anon namespace it gets internal
   linkage -> 'undefined reference to math::knownNames[abi:cxx11]').
