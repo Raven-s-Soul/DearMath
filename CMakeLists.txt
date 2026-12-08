@@ -113,6 +113,7 @@ add_test(NAME cli_stats COMMAND DearMathCLI --json "mean([[2,4],[4,4],[5,5]])")
 add_test(NAME cli_plot COMMAND DearMathCLI --json --plot cli_plot_test.png "sin(x) * exp(-x/10)")
 add_test(NAME cli_tex COMMAND DearMathCLI --json --tex cli_tex_test.png "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}")
 add_test(NAME cli_texexpr COMMAND DearMathCLI --json --texexpr cli_texexpr_test.png "(-b + sqrt(b^2 - 4*a*c))/(2*a)")
+add_test(NAME cli_steps COMMAND DearMathCLI --steps "2+3*4")
 
 # !Daemon: localhost variable store, std + sockets only (no GUI deps)
 add_executable(DearMathDaemon daemon/main_daemon.cpp)

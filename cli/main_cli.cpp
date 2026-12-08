@@ -610,6 +610,7 @@ int main(int argc, char **argv)
     std::string texPath;
     bool texFromExpr = false; // --texexpr: input is a DearMath expression, not raw LaTeX
     bool latexOnly = false;   // --latex: print the LaTeX form and exit
+    bool stepsMode = false;   // --steps: print the evaluation trace
     float texSize = 28.0f;
     plot::Range plotRange;
     bool haveRange = false;
@@ -639,6 +640,11 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--latex") == 0)
         {
             latexOnly = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--steps") == 0)
+        {
+            stepsMode = true;
             continue;
         }
         if (std::strcmp(argv[i], "--texsize") == 0 && i + 1 < argc)
@@ -733,7 +739,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -755,7 +761,7 @@ int main(int argc, char **argv)
   "functions_matrix": ["det trace tr norm dot cross inv eye solve element(r,c,m)", "statistics over all elements: sum mean avg std stdev var median min max len"],
   "analysis_commands": {
     "note": "one-shot CLI does not run : commands; use the daemon store or mirror these with direct formulas",
-    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)", ":vars", ":forget <name> (restore constants too)"]
+    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)", ":steps <expr> (evaluation trace)", ":vars", ":forget <name> (restore constants too)"]
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",
@@ -780,7 +786,8 @@ int main(int argc, char **argv)
                     "  --range <min> <max>            x window for --plot (default -10 10)\n"
                     "  --tex <file.png> [latex]       typeset LaTeX to a PNG (--texsize <px>, default 28)\n"
                     "  --texexpr <file.png> [expr]    typeset a DearMath expression (AST -> LaTeX)\n"
-                    "  --latex [expr]                 print the LaTeX form of an expression\n");
+                    "  --latex [expr]                 print the LaTeX form of an expression\n"
+                    "  --steps <expr>                 step-by-step evaluation trace (rule + LaTeX)\n");
         printHelp();
         return 0;
     }
@@ -814,6 +821,51 @@ int main(int argc, char **argv)
                             jsonEscape(expr).c_str(), jsonEscape(e.toLatex()).c_str());
             else
                 std::printf("%s\n", e.toLatex().c_str());
+            return 0;
+        }
+
+        if (stepsMode)
+        {
+            // Step-by-step evaluation trace (same rewrites the GUI :steps logs).
+            math::Expression e;
+            std::string serr;
+            if (!e.compileSymbolic(expr, serr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(serr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", serr.c_str());
+                return 1;
+            }
+            std::vector<math::EvalStep> st;
+            if (!e.steps(st, serr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(serr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", serr.c_str());
+                return 1;
+            }
+            if (g_json)
+            {
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"steps\",\"steps\":[",
+                            jsonEscape(expr).c_str());
+                for (size_t i = 0; i < st.size(); ++i)
+                {
+                    if (i)
+                        std::printf(",");
+                    std::printf("{\"rule\":\"%s\",\"latex\":\"%s\"}",
+                                jsonEscape(st[i].rule).c_str(), jsonEscape(st[i].latex).c_str());
+                }
+                std::printf("]}\n");
+            }
+            else
+            {
+                for (size_t i = 0; i < st.size(); ++i)
+                    std::printf("%zu. (%s) %s\n", i, st[i].rule.c_str(), st[i].latex.c_str());
+            }
             return 0;
         }
 

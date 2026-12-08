@@ -791,6 +791,38 @@ int main()
             std::printf("ok    unset x error hints 'assign a value first'\n");
     }
 
+    // steps(): the :steps evaluation trace.
+    {
+        auto trace = [](const char *src) {
+            math::Expression e;
+            std::string err;
+            std::vector<math::EvalStep> st;
+            if (!e.compileSymbolic(src, err) || !e.steps(st, err))
+                return std::vector<std::string>{};
+            std::vector<std::string> rules;
+            for (const auto &s : st)
+                rules.push_back(s.rule + "|" + s.latex);
+            return rules;
+        };
+        auto t1 = trace("2+3*4");
+        bool ok1 = t1.size() == 3 && t1[0] == "start|2 + 3 \\cdot 4" &&
+                   t1[1] == "multiplication|2 + 12" &&
+                   t1[2] == "addition|14";
+        auto t2 = trace("sqrt(9) + 1");
+        bool ok2 = t2.size() == 3 && t2[1] == "sqrt|3 + 1" && t2[2] == "addition|4";
+        auto t3 = trace("x+1");
+        bool ok3 = t3.size() == 1 && t3[0] == "start|x + 1";
+        if (!ok1 || !ok2 || !ok3)
+        {
+            std::printf("FAIL  steps: t1=%zu t2=%zu t3=%zu\n", t1.size(), t2.size(), t3.size());
+            for (auto &s : t1) std::printf("   1 %s\n", s.c_str());
+            for (auto &s : t2) std::printf("   2 %s\n", s.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    steps trace: 2+3*4 -> x then +; sqrt; x+1 unchanged\n");
+    }
+
     // knownNames(): the TAB completion pool.
     {
         auto names = math::knownNames();

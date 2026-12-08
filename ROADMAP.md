@@ -192,8 +192,14 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   linkage -> 'undefined reference to math::knownNames[abi:cxx11]').
 - ✔ Unit tests: expectLatex(...) pins the printer (fractions, powers, sqrt,
   abs, mod, implicit parens).
-- ✘ :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the
-  console logs a plain-text chain and a Steps window renders each step as LaTeX.
+- ✔ :steps <expr> SHIPPED (2026-12-08 night): math::Expression::steps() folds
+  the innermost-leftmost numeric operation repeatedly (clone of the symbolic
+  AST; Vars and complex nodes stay put; div-by-zero/undefined stop the trace),
+  emitting {rule, whole-state LaTeX} each rewrite. GUI :steps logs one rich
+  line per state -> every step has its own [TeX] render button (Steps window
+  intentionally dropped: the log-line toggle replaced it). CLI --steps +
+  --json kind:"steps" [{rule,latex}] for agents; completion pool + schema +
+  help updated; ctest cli_steps; E2E via agent exec/read-back verified.
 - ✘ Steps for :diff (sum/product/chain rule applications traced from the symbolic
   derivative) and later for :solve.
 - ✘ CLI --steps: {"kind":"steps","steps":[...]}, JSON-lines compatible.

@@ -537,6 +537,46 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         return;
     }
 
+    if (cmd == ":steps")
+    {
+        std::string expr = trim(input.substr(cmd.size()));
+        if (expr.empty())
+        {
+            out += "Usage: :steps <expression>   (rewrites one operation at a time) \n";
+            logger.log(out, colError);
+            return;
+        }
+        math::Expression e;
+        std::string err;
+        if (!e.compileSymbolic(expr, err))
+        {
+            out += err + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        std::vector<math::EvalStep> st;
+        if (!e.steps(st, err))
+        {
+            out += (err.empty() ? "could not trace steps" : err) + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        if (st.size() <= 1)
+        {
+            out += "Nothing to do: already fully resolved. \n";
+            logger.log(out, colInfo);
+            return;
+        }
+        for (size_t i = 0; i < st.size(); ++i)
+        {
+            std::string line = "step " + std::to_string(i) + " (" + st[i].rule + "): " +
+                               st[i].latex + " \n";
+            // Attach the LaTeX so every state has its own [TeX] render button.
+            logger.logMath(line, st[i].latex, std::string(), colResult);
+        }
+        return;
+    }
+
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode")
     {
@@ -785,7 +825,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     if (!word.empty() && word[0] == ':')
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":forget", ":help", ":int", ":ode",
-                                ":ode2", ":plot", ":range", ":solve", ":sys", ":tex", ":vars"})
+                                ":ode2", ":plot", ":range", ":solve", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

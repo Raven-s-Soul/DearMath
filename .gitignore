@@ -148,4 +148,4 @@ build_log.txt
 test_d.log
 build-msvc/
 msvc_build.log
-cfg_msvc.log
+cfg_msvc.log*.log

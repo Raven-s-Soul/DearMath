@@ -23,6 +23,21 @@ struct Node;
 
 // A compiled expression that can be re-evaluated with different x values.
 // Used by the Graph window: compile once, sample per pixel.
+// One rewrite in a step-by-step evaluation trace: which rule fired
+
+// and the WHOLE expression's LaTeX after that rewrite.
+
+struct EvalStep
+
+{
+
+    std::string rule;
+
+    std::string latex;
+
+};
+
+
 class Expression
 {
 public:
@@ -80,6 +95,13 @@ public:
     // LaTeX rendering of the compiled AST (single typesetting pipeline:
     // --tex/--texexpr, GUI :tex, --json consumers).
     std::string toLatex() const;
+    // Evaluation trace on the compiled tree: repeatedly fold the innermost
+
+    // numeric operation, capturing the LaTeX state after each rewrite.
+
+    // Needs a symbolic compile (compileSymbolic) to keep unknown identifiers.
+
+    bool steps(std::vector<EvalStep> &out, std::string &error) const;
 
     // Parse for typesetting: unknown identifiers stay symbolic (never
     // evaluate the result — LaTeX/display use only).

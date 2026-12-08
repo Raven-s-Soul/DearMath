@@ -1507,6 +1507,162 @@ std::string Expression::toLatex() const
     return latexNode(*root_);
 }
 
+namespace
+{
+
+std::unique_ptr<Node> cloneNode(const Node &k)
+{
+    auto n = std::make_unique<Node>();
+    n->kind = k.kind;
+    n->num = k.num;
+    n->imag = k.imag;
+    n->name = k.name;
+    if (k.lhs)
+        n->lhs = cloneNode(*k.lhs);
+    if (k.rhs)
+        n->rhs = cloneNode(*k.rhs);
+    for (const auto &a : k.args)
+        n->args.push_back(cloneNode(*a));
+    return n;
+}
+
+bool isNumNode(const std::unique_ptr<Node> &n)
+{
+    // Real (imag-free) numbers fold; complex nodes stay put.
+    return n && n->kind == Node::Num && n->imag == 0.0;
+}
+
+// Fold THIS node if all its numeric inputs allow it; replaces it with a Num.
+bool foldNode(std::unique_ptr<Node> &n, std::string &rule, std::string &error)
+{
+    auto repl = [](std::unique_ptr<Node> &slot, double v) {
+        auto m = std::make_unique<Node>();
+        m->kind = Node::Num;
+        m->num = v;
+        slot = std::move(m);
+    };
+    Node &k = *n;
+    const bool lb = isNumNode(k.lhs);
+    const bool rb = isNumNode(k.rhs);
+    switch (k.kind)
+    {
+    case Node::Add:
+        if (lb && rb) { repl(n, k.lhs->num + k.rhs->num); rule = "addition"; return true; }
+        break;
+    case Node::Sub:
+        if (lb && rb) { repl(n, k.lhs->num - k.rhs->num); rule = "subtraction"; return true; }
+        break;
+    case Node::Mul:
+        if (lb && rb) { repl(n, k.lhs->num * k.rhs->num); rule = "multiplication"; return true; }
+        break;
+    case Node::Div:
+        if (lb && rb)
+        {
+            if (k.rhs->num == 0.0) { error = "division by zero"; return false; }
+            repl(n, k.lhs->num / k.rhs->num); rule = "division"; return true;
+        }
+        break;
+    case Node::Mod:
+        if (lb && rb)
+        {
+            if (k.rhs->num == 0.0) { error = "division by zero"; return false; }
+            repl(n, std::fmod(k.lhs->num, k.rhs->num)); rule = "modulo"; return true;
+        }
+        break;
+    case Node::Pow:
+        if (lb && rb)
+        {
+            double v = std::pow(k.lhs->num, k.rhs->num);
+            if (!std::isfinite(v)) { error = "power is not a real number"; return false; }
+            repl(n, v); rule = "power"; return true;
+        }
+        break;
+    case Node::Neg:
+        if (isNumNode(k.lhs)) { repl(n, -k.lhs->num); rule = "negate"; return true; }
+        break;
+    case Node::Call:
+    {
+        auto it = unaryFunctions().find(k.name);
+        if (it != unaryFunctions().end() && k.args.size() == 1 && isNumNode(k.args[0]))
+        {
+            double v = it->second(k.args[0]->num);
+            if (!std::isfinite(v) && std::isfinite(k.args[0]->num))
+            {
+                error = "'" + k.name + "' is undefined for this value";
+                return false;
+            }
+            repl(n, v); rule = k.name; return true;
+        }
+        if (isVariadic(k.name) && k.args.size() >= 1)
+        {
+            bool allNum = true;
+            for (const auto &a : k.args)
+                if (!isNumNode(a)) allNum = false;
+            if (allNum)
+            {
+                double v = 0.0;
+                if (k.name == "min" || k.name == "max")
+                {
+                    v = k.args[0]->num;
+                    for (size_t i = 1; i < k.args.size(); ++i)
+                        v = k.name == "min" ? std::min(v, k.args[i]->num) : std::max(v, k.args[i]->num);
+                }
+                else if (k.args.size() == 2 && k.name == "pow")
+                    v = std::pow(k.args[0]->num, k.args[1]->num);
+                else if (k.args.size() == 2 && k.name == "atan2")
+                    v = std::atan2(k.args[0]->num, k.args[1]->num);
+                else
+                    break;
+                repl(n, v); rule = k.name; return true;
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    return false;
+}
+
+// Depth-first, left-to-right: reduce the innermost-leftmost pending operation.
+bool reduceOnce(std::unique_ptr<Node> &np, std::string &rule, std::string &error)
+{
+    if (!error.empty())
+        return false;
+    Node &k = *np;
+    if (k.lhs && reduceOnce(k.lhs, rule, error))
+        return true;
+    if (k.rhs && reduceOnce(k.rhs, rule, error))
+        return true;
+    for (auto &a : k.args)
+        if (reduceOnce(a, rule, error))
+            return true;
+    return foldNode(np, rule, error);
+}
+
+} // anonymous namespace
+
+bool Expression::steps(std::vector<EvalStep> &out, std::string &error) const
+{
+    out.clear();
+    error.clear();
+    if (!root_)
+    {
+        error = "no compiled expression";
+        return false;
+    }
+    auto tree = cloneNode(*root_);
+    out.push_back({"start", latexNode(*tree)});
+    for (int guard = 0; guard < 200; ++guard)
+    {
+        std::string rule;
+        if (!reduceOnce(tree, rule, error))
+            break;
+        out.push_back({rule, latexNode(*tree)});
+    }
+    return error.empty();
+}
+
 bool Expression::compileSymbolic(const std::string &source, std::string &error)
 {
     clear();
