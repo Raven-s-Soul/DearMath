@@ -577,6 +577,40 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         return;
     }
 
+    if (cmd == ":diffsteps")
+    {
+        std::string expr = trim(input.substr(cmd.size()));
+        if (expr.empty())
+        {
+            out += "Usage: :diffsteps <expr>   (differentiation rule by rule) \n";
+            logger.log(out, colError);
+            return;
+        }
+        math::Expression e;
+        std::string err;
+        if (!e.compileSymbolic(expr, err)) // x stays a free variable
+        {
+            out += err + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        std::vector<math::DiffStep> st;
+        if (!e.differentiateSteps(st, err))
+        {
+            out += (err.empty() ? "cannot differentiate this expression" : err) + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        for (size_t i = 0; i < st.size(); ++i)
+        {
+            std::string tex = "\frac{d}{dx}\left[" + st[i].from + "\right] \to " + st[i].to;
+            std::string line = "d/dx step " + std::to_string(i) + " (" + st[i].rule + "): " +
+                               st[i].from + " -> " + st[i].to + " \n";
+            logger.logMath(line, tex, std::string(), colResult);
+        }
+        return;
+    }
+
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode")
     {
@@ -824,8 +858,9 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     std::vector<std::string> pool;
     if (!word.empty() && word[0] == ':')
     {
-        for (const char *cmd : {":clear", ":daemon", ":diff", ":forget", ":help", ":int", ":ode",
-                                ":ode2", ":plot", ":range", ":solve", ":steps", ":sys", ":tex", ":vars"})
+        for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
+                                ":int", ":ode", ":ode2", ":plot", ":range", ":solve", ":steps",
+                                ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

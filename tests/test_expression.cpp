@@ -791,6 +791,33 @@ int main()
             std::printf("ok    unset x error hints 'assign a value first'\n");
     }
 
+    // differentiateSteps(): rule-by-rule trace.
+    {
+        math::Expression e;
+        std::string err;
+        bool ok = e.compileSymbolic("x^3 + sin(x)", err);
+        std::vector<math::DiffStep> st;
+        ok = ok && e.differentiateSteps(st, err);
+        bool hasPower = false, hasSum = false, hasChain = false, hasDx = false;
+        for (const auto &s : st)
+        {
+            if (s.rule == "power rule") hasPower = true;
+            if (s.rule == "sum rule") hasSum = true;
+            if (s.rule == "sin rule (chain)") hasChain = true;
+            if (s.rule == "d/dx x = 1") hasDx = true;
+        }
+        if (!ok || !hasPower || !hasSum || !hasChain || !hasDx || st.empty() ||
+            st.back().to.find("3") == std::string::npos)
+        {
+            std::printf("FAIL  differentiateSteps: ok=%d n=%zu\n", int(ok), st.size());
+            for (const auto &s : st)
+                std::printf("   %s: %s -> %s\n", s.rule.c_str(), s.from.c_str(), s.to.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    differentiateSteps: power+chain+sum rules traced\n");
+    }
+
     // matrixToLatex(): bmatrix typeset form.
     {
         math::Matrix m;

@@ -929,7 +929,45 @@ std::unique_ptr<Node> diffCall(const Node *n, std::unique_ptr<Node> du,
     return nullptr;
 }
 
+// Forward decls used by the diff tracer.
+std::string latexNode(const Node &n);
+std::unique_ptr<Node> diffNodeRaw(const Node *n, std::string &err);
+
+// Optional trace sink used by Expression::differentiateSteps: while non-null,
+// every diffNode call records {rule label, from-latex, to-latex}. Single-
+// threaded use only (GUI console / CLI). Children are recorded first
+// (post-order), i.e. leaf rules apply before composite ones.
+std::vector<DiffStep> *g_diffTrace = nullptr;
+
+std::string diffRuleLabel(const Node &n)
+{
+    switch (n.kind)
+    {
+    case Node::Num:    return "constant";
+    case Node::Var:    return "d/dx x = 1";
+    case Node::VarY:
+    case Node::VarV:   return "constant (not x)";
+    case Node::Add:    return "sum rule";
+    case Node::Sub:    return "difference rule";
+    case Node::Mul:    return "product rule";
+    case Node::Div:    return "quotient rule";
+    case Node::Neg:    return "constant multiple";
+    case Node::Pow:
+        return containsX(n.lhs.get()) ? "power rule" : "chain rule";
+    case Node::Call:   return n.name + " rule (chain)";
+    default:           return "rule";
+    }
+}
+
 std::unique_ptr<Node> diffNode(const Node *n, std::string &err)
+{
+    auto r = diffNodeRaw(n, err);
+    if (g_diffTrace && r && n)
+        g_diffTrace->push_back({diffRuleLabel(*n), latexNode(*n), latexNode(*r)});
+    return r;
+}
+
+std::unique_ptr<Node> diffNodeRaw(const Node *n, std::string &err)
 {
     if (!n)
         return nullptr;
@@ -1714,6 +1752,23 @@ double Expression::evaluate(double x, double y, double v, bool &ok) const
     if (!root_)
         return std::numeric_limits<double>::quiet_NaN();
     return evalNode(*root_, x, y, v, ok);
+}
+
+// One differentiation per rule, recorded bottom-up: leaf rules first, the
+// root's rule last. Needs a symbolic compile (x = the free variable).
+bool Expression::differentiateSteps(std::vector<DiffStep> &out, std::string &error) const
+{
+    out.clear();
+    error.clear();
+    if (!root_)
+    {
+        error = "no compiled expression to differentiate";
+        return false;
+    }
+    g_diffTrace = &out;
+    std::unique_ptr<Node> d = diffNode(root_.get(), error);
+    g_diffTrace = nullptr;
+    return d != nullptr && error.empty();
 }
 
 Expression Expression::differentiate(std::string &error) const

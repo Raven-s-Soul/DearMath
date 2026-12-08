@@ -27,6 +27,14 @@ struct Node;
 
 // and the WHOLE expression's LaTeX after that rewrite.
 
+// One rule application in a symbolic differentiation trace.
+struct DiffStep
+{
+    std::string rule; // e.g. "product rule"
+    std::string from; // LaTeX of the node being differentiated
+    std::string to;   // LaTeX of its derivative
+};
+
 struct EvalStep
 
 {
@@ -115,6 +123,9 @@ public:
     // Expression (constant-folded + identity-simplified). error is set when
     // the tree contains something not differentiable symbolically.
     Expression differentiate(std::string &error) const;
+    // Same differentiation, but recorded rule by rule (see DiffStep).
+
+    bool differentiateSteps(std::vector<DiffStep> &out, std::string &error) const;
 
     // Renders the compiled tree back to engine-parseable source text.
     std::string sourceText() const;

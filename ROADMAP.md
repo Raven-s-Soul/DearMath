@@ -200,8 +200,13 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   intentionally dropped: the log-line toggle replaced it). CLI --steps +
   --json kind:"steps" [{rule,latex}] for agents; completion pool + schema +
   help updated; ctest cli_steps; E2E via agent exec/read-back verified.
-- ✘ Steps for :diff (sum/product/chain rule applications traced from the symbolic
-  derivative) and later for :solve.
+- ✔ :diffsteps <expr> SHIPPED: differentiation traced rule by rule. diffNode
+  wrapped by a tracing decorator (diffNodeRaw + forward-decl so recursion goes
+  through the trace); records {rule, from-latex, to-latex} post-order (leaf
+  rules first, root rule last). GUI logs each step as a rich line whose [TeX]
+  renders d/dx[from] 	o to; CLI --diffsteps + --json kind:"diffsteps"
+  [{rule,from,to}]; ctest cli_diffsteps; E2E verified via agent injection.
+  ✘ still open: :solve steps.
 - ✔ Typeset values from the Variables popup: "Typeset in log" button puts the
   value's LaTeX into the console log as a rich line (matrix -> real bmatrix via
   math::matrixToLatex, complex -> a + bi), rendered by the same [TeX] toggle.

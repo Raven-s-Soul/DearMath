@@ -46,7 +46,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     opens a Formula window with the rendered equation — same renderer as CLI, and
     raw LaTeX works there too (`:tex \frac{a}{b}` passes straight to the renderer).
 
-•  **Step-by-step showing** — GUI `:steps 2+3*4` and CLI `--steps`
+•  **Step-by-step showing** — GUI `:steps 2+3*4` / `:diffsteps x^2*sin(x)` and CLI `--steps` / `--diffsteps`
     trace the evaluation one rewrite at a time (`start → multiplication →
     addition`), every state printed as LaTeX with its own [TeX] render button;
     `--json` exposes `kind:"steps"` `[{rule,latex}...]` for agents.
