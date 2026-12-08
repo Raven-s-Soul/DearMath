@@ -1,0 +1,19 @@
+Versione di MSBuild 17.14.60+43b635718 per .NET Framework
+
+  microtex.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\microtex.lib
+  test_expression.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\test_expression.exe
+  DearMathDaemon.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\DearMathDaemon.exe
+  glfw.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\glfw3.lib
+  DearMathCLI.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\DearMathCLI.exe
+  imgui_glfw.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\imgui_glfw.lib
+  console.cpp
+  logger.cpp
+  project.cpp
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\shared\minwindef.h(130,9): warning C4005: 'APIENTRY': ridefinizione macro [C:\Users\sario\Desktop\Projects\DearMath\build-msvc\src\DearMath.vcxproj]
+  (compilazione del file di origine '../../src/project.cpp')
+      C:\Users\sario\Desktop\Projects\DearMath\external\glfw\include\GLFW\glfw3.h(123,11):
+      vedi la precedente definizione di 'APIENTRY'
+  
+  variables.cpp
+  Generazione del codice in corso...
+  DearMath.vcxproj -> C:\Users\sario\Desktop\Projects\DearMath\build-msvc\Release\DearMath.exe

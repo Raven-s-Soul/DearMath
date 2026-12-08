@@ -161,7 +161,15 @@ void Console::commandEnter(Graph &graph, bool &showGraph, VarStore &vars)
             vars.set("ans", std::complex<double>(v.number, v.imag), true);
             out += "= " + (v.imag != 0.0 ? math::formatComplex(v.number, v.imag)
                                          : math::formatNumber(v.number)) + " \n";
-            logger.log(out, colResult);
+            // Attach the LaTeX form so the log line gets [TeX]/[plot] buttons.
+            {
+                math::Expression sym;
+                std::string serr;
+                std::string latex;
+                if (sym.compileSymbolic(input, serr))
+                    latex = sym.toLatex();
+                logger.logMath(out, latex, input, colResult);
+            }
         }
         else
         {
@@ -516,7 +524,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         m_showFormula = true;
         out += "Typeset: " + latex + " \n";
-        logger.log(out, colInfo);
+        const bool raw = expr.find('\\') != std::string::npos;
+        logger.logMath(out, latex, raw ? std::string() : expr, colInfo);
         return;
     }
 
@@ -871,9 +880,46 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
 
     ImGui::Begin("Console");
 
+    // Live agent assist: while :daemon is connected, refresh the shared store
+    // a few times a minute so agent-side SETs land without reconnecting, and
+    // tell the human what moved.
+    if (daemon_.connected())
+    {
+        auto now = std::chrono::steady_clock::now();
+        if (now - m_daemonPollAt >= std::chrono::seconds(3))
+        {
+            m_daemonPollAt = now;
+            auto changed = daemonPull(vars);
+            if (!changed.empty())
+            {
+                std::string list;
+                for (size_t i = 0; i < changed.size() && i < 12; ++i)
+                {
+                    if (i)
+                        list += ", ";
+                    list += changed[i];
+                }
+                logger.log("daemon updated: " + list + " \n", colInfo);
+            }
+        }
+    }
+
     if (log && isLoggerOn)
     {
         logger.draw(&log);
+    }
+
+    // A [plot] button on a log line: the console owns the Graph, so it acts.
+    if (std::string pexpr = logger.takePlotRequest(); !pexpr.empty())
+    {
+        std::string perr;
+        if (graph.setExpression(pexpr, perr))
+        {
+            showGraph = true;
+            logger.log("Plotting y = " + pexpr + " \n", colInfo);
+        }
+        else
+            logger.log(perr + " \n", colError);
     }
 
     //*
@@ -976,8 +1022,9 @@ std::string daemonLiteral(const math::Matrix &m)
 
 } // namespace
 
-void Console::daemonPull(VarStore &vars)
+std::vector<std::string> Console::daemonPull(VarStore &vars)
 {
+    std::vector<std::string> changed;
     std::string err;
     for (const std::string &key : daemon_.keys(err))
     {
@@ -989,16 +1036,26 @@ void Console::daemonPull(VarStore &vars)
             math::Matrix m;
             std::string perr;
             if (math::parseArrayLiteral(val, m, perr))
+            {
+                if (!vars.contains(key))
+                    changed.push_back(key);
                 vars.set(key, m, false);
+            }
         }
         else
         {
             char *end = nullptr;
             double v = std::strtod(val.c_str(), &end);
             if (end != val.c_str() && *end == 0)
+            {
+                double old = 0.0;
+                if (!vars.get(key, old) || old != v)
+                    changed.push_back(key);
                 vars.set(key, v, false);
+            }
         }
     }
+    return changed;
 }
 
 void Console::daemonPush(const std::string &name, VarStore &vars)
@@ -1039,10 +1096,20 @@ void Console::daemonPush(const std::string &name, VarStore &vars)
 
 bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::string &errOut)
 {
-    math::Expression e;
-    if (!e.compileSymbolic(expr, errOut))
-        return false;
-    latexOut = e.toLatex();
+    // Dual path: natural math input goes through the AST printer; anything
+    // containing a LaTeX command (\frac, \sqrt...) is handed to MicroTeX raw.
+    const bool raw = expr.find('\\') != std::string::npos;
+    if (!raw)
+    {
+        math::Expression e;
+        if (!e.compileSymbolic(expr, errOut))
+            return false;
+        latexOut = e.toLatex();
+    }
+    else
+    {
+        latexOut = expr;
+    }
 
     if (!texmath::init("fonts"))
     {

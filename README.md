@@ -43,7 +43,12 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     `DearMathCLI --texexpr eq.png "(-b+sqrt(b^2-4ac))/(2a)"` (your expression,
     pretty-printed for you), `DearMathCLI --latex "sin(x)/x"` (the LaTeX string,
     also in `--json` as `kind:"latex"` for agents). In the GUI, `:tex <expr>`
-    opens a Formula window with the rendered equation — same renderer as CLI.
+    opens a Formula window with the rendered equation — same renderer as CLI, and
+    raw LaTeX works there too (`:tex \frac{a}{b}` passes straight to the renderer).
+
+•  **Inline math in the log** — every evaluation result line carries
+    `[TeX]` (toggle the typeset formula right under the line) and `[plot]` (plot
+    that line's expression in the Graph window).
 
 •  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
 

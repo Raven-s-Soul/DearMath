@@ -12,6 +12,16 @@ struct LogMessage
     std::string message;
     ImVec4 color;
 
+    // Optional "rich" payload for math result lines (empty on plain lines).
+    // [TeX] toggles the inline typeset render of `latex`; [plot] asks the
+    // console to plot `expr` (the original input line). The texture is
+    // uploaded lazily on first toggle and cached here.
+    std::string latex;
+    std::string expr;
+    bool showTex = false;
+    unsigned int tex = 0;
+    int texW = 0, texH = 0;
+
     LogMessage(const std::string &msg, const ImVec4 &col)
         : message(msg), color(col) {}
 };
@@ -26,7 +36,7 @@ public:
 
     ~Logger()
     {
-        clearLogs();
+        logMessages.clear(); // no GL here: context is gone at shutdown
         // Hystory.clear();
     }
 
@@ -35,6 +45,24 @@ public:
         // Hystory.push_back(message);
         logMessages.push_back(LogMessage(message, color));
         scrollToBottom = true;
+    }
+
+    // Result line with a LaTeX/plot payload: draws [TeX] and [plot] buttons.
+    void logMath(const std::string &message, const std::string &latex,
+                 const std::string &expr, const ImVec4 &color)
+    {
+        logMessages.push_back(LogMessage(message, color));
+        logMessages.back().latex = latex;
+        logMessages.back().expr = expr;
+        scrollToBottom = true;
+    }
+
+    // Set by a [plot] click; consumed by the console (it owns the Graph).
+    std::string takePlotRequest()
+    {
+        std::string s = plotRequest_;
+        plotRequest_.clear();
+        return s;
     }
 
     void log_message(const char *message)
@@ -46,8 +74,13 @@ public:
         // strncat(logs, result.c_str(), LOG_SIZE - strlen(logs) - 1);
     }
 
+private:
+    void freeTextures(); // glDeleteTextures for cached inline renders
+    void typesetInto(LogMessage &m); // lazy LaTeX -> GL texture
+public:
     void clearLogs()
     {
+        freeTextures();
         logMessages.clear();
     }
 
@@ -90,6 +123,7 @@ public:
 
 private:
     std::vector<LogMessage> logMessages;
+    std::string plotRequest_;
     // std::vector<std::string> Hystory;
     // int HystoryScroll = 0;
     //  TODO ImVector<char *> Items;

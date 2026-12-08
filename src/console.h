@@ -6,6 +6,7 @@
 #include "logger.h"
 #include "vars.h"
 #include "../daemon/client.h"
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -62,7 +63,8 @@ private:
     // Optional shared store: ":daemon <port>" connects to a DearMathDaemon;
     // user assignments are then mirrored to it and the daemon's current
     // keys are pulled back in (generated vars like 'ans' stay local).
-    dmd::Client daemon_;
+    dmd::Client daemon_;
+    std::chrono::steady_clock::time_point m_daemonPollAt{}; // live daemon refresh throttle
 
     // :tex <expr> — typeset the expression's LaTeX (AST -> LaTeX -> MicroTeX
     // software raster) and show it in a small Formula window as a GL texture.
@@ -71,6 +73,10 @@ private:
     bool m_showFormula = false;
     bool texTypeset(const std::string &expr, std::string &latexOut, std::string &errOut);
     void drawFormulaWindow();
-    void daemonPull(VarStore &vars);
+    // Pulls the daemon store into vars; returns the keys that changed
+
+    // (for the live-update banner).
+
+    std::vector<std::string> daemonPull(VarStore &vars);
     void daemonPush(const std::string &name, VarStore &vars);
 };

@@ -124,8 +124,9 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   STILL PENDING before claiming done: MSVC local gate (build-msvc), visual GUI
   check (does the dim TAB line + cycling feel right), then commit+push CI run.
 
-- ✱ Planned (user feedback 2026-12-08): inline LaTeX + actions in the log, not
-  only in the Formula window. Design agreed from the ask:
+- ✔ Inline LaTeX + actions in the log (shipped 2026-12-08 night; VISUAL check
+  still pending - GUI automation was denied, user to eyeball: result lines show
+  [TeX] toggle + [plot] button; textures freed by :clear, destructor GL-safe). Design agreed from the ask:
   * Rich log entries: Logger lines gain optional metadata {latex, sourceExpr}.
     Every successful plain evaluation gets its toLatex() attached (cheap, text
     only); :tex attaches the typeset one.
@@ -140,7 +141,8 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
     refactor; image height inside a scrolling text log needs ImGui::Image
     with proper cursor spacing; texture lifetime vs :clear and context loss.
 
-- ✱ Planned (user feedback 2026-12-08): typeset natural math input AND raw LaTeX.
+- ✔ Natural math AND raw LaTeX in :tex (shipped: any backslash-command goes
+  straight to MicroTeX; natural input keeps the AST printer path).
   Note: the "no real LaTeX" case already works today — :tex ((2a)^x)/sin(x)
   goes AST -> LaTeX -> rendered fraction via the single pipeline. What is
   MISSING is the raw-LaTeX path in the GUI (CLI --tex already has it):
@@ -148,7 +150,9 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
     parser and hand it to MicroTeX directly ("raw" mode); MicroTeX errors
     surface as console errors.
   * Same dual path for the log-line [TeX] toggle above.
-- ✱ Planned (user feedback 2026-12-08): LIVE agent assist — an AI agent feeds
+- ✔ LIVE agent assist (shipped: while :daemon is connected the GUI pulls the
+  daemon store every 3 s; changed-keys banner 'daemon updated: a, b';
+  last-writer-wins. E2E + visual confirmation pending.) — an AI agent feeds
   values into the app WHILE a human is using it. Building blocks exist
   (DearMathDaemon SET/GET/DEL/WATCH + GUI :daemon with push/pull); what is
   missing is the LIVE part:
