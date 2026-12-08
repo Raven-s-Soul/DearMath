@@ -724,8 +724,68 @@ struct Parser
             out.number = m.at(r - 1, c - 1);
             return true;
         }
+        // Statistics over every element (a matrix is treated as its flattened
+        // element list, which matches how a vector behaves).
+        if (name == "sum" || name == "mean" || name == "avg" || name == "var" ||
+            name == "std" || name == "stdev" || name == "min" || name == "max" ||
+            name == "median" || name == "len")
+        {
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            const std::vector<double> &d = args[0].m.d;
+            if (d.empty())
+                return fail(name + "() needs at least one element");
+            out.isMatrix = false;
+            if (name == "len")
+            {
+                out.number = double(d.size());
+                return true;
+            }
+            double s = 0.0;
+            for (double x : d)
+                s += x;
+            if (name == "sum")
+            {
+                out.number = s;
+                return true;
+            }
+            if (name == "mean" || name == "avg")
+            {
+                out.number = s / double(d.size());
+                return true;
+            }
+            if (name == "min" || name == "max")
+            {
+                double m = d[0];
+                for (double x : d)
+                    m = (name == "min") ? std::min(m, x) : std::max(m, x);
+                out.number = m;
+                return true;
+            }
+            // variance/std/median need a sorted or centred pass
+            std::vector<double> sorted = d;
+            std::sort(sorted.begin(), sorted.end());
+            if (name == "median")
+            {
+                size_t n = sorted.size();
+                out.number = (n % 2) ? sorted[n / 2]
+                                     : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2]);
+                return true;
+            }
+            double mean = s / double(d.size());
+            double vs = 0.0;
+            for (double x : d)
+                vs += (x - mean) * (x - mean);
+            vs /= double(d.size() - 1); // sample variance, like calculators
+            if (name == "var")
+                out.number = vs;
+            else
+                out.number = std::sqrt(vs);
+            return true;
+        }
         return fail("unknown function '" + name +
-                    "' (have: det, tr, trace, norm, dot, cross, inv, eye, solve, element)");
+                    "' (have: det, tr, trace, norm, dot, cross, inv, eye, solve, "
+                    "element, sum, mean, std, var, median, min, max, len)");
     }
 
     bool atom(Val &out)

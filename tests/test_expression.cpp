@@ -614,13 +614,25 @@ int main()
         bool evMixRejected = !r5.ok;
         math::MatResult r6 = math::matEval("[[1,0],[0,1]] * m", named);
         bool evLit = r6.ok && r6.isMatrix && r6.matrix.at(1, 0) == 3.0;
+        math::MatResult sa = math::matEval("sum(m) + mean(m)", named);
+        bool evSum = sa.ok && !sa.isMatrix && sa.number == 12.5;
+        math::MatResult sb = math::matEval("std([2,4,4,4,5,5,7,9])", named);
+        bool evStd = sb.ok && !sb.isMatrix && std::abs(sb.number - 2.138089935299395) < 1e-9;
+        math::MatResult sc = math::matEval("median([7,3,1])", named);
+        bool evMedian = sc.ok && sc.number == 3.0;
+        math::MatResult sd = math::matEval("len([[1,2],[3,4]])", named);
+        bool evLen = sd.ok && sd.number == 4.0;
+        math::MatResult se = math::matEval("min(m)", named);
+        bool evMin = se.ok && se.number == 1.0;
         bool refTrue = math::referencesMatrix("m + a", named);
         bool refFalse = !math::referencesMatrix("sin(x) + pi", named);
         if (!evScale || !evMul || !evDet || !evDot || !evTrace || !evTraceReject ||
-            !evMixRejected || !evLit || !refTrue || !refFalse)
+            !evMixRejected || !evLit || !refTrue || !refFalse ||
+            !evSum || !evStd || !evMedian || !evLen || !evMin)
         {
-            std::printf("FAIL  matrix evaluator (scale=%d mul=%d det=%d dot=%d trace=%d/%d mix=%d lit=%d ref=%d/%d)\n",
-                        evScale, evMul, evDet, evDot, evTrace, evTraceReject, evMixRejected, evLit, refTrue, refFalse);
+            std::printf("FAIL  matrix evaluator (scale=%d mul=%d det=%d dot=%d trace=%d/%d mix=%d lit=%d ref=%d/%d stats=%d%d%d%d%d)\n",
+                        evScale, evMul, evDet, evDot, evTrace, evTraceReject, evMixRejected, evLit, refTrue, refFalse,
+                        evSum, evStd, evMedian, evLen, evMin);
             ++failures;
         }
         else
