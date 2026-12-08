@@ -152,7 +152,23 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   * Same dual path for the log-line [TeX] toggle above.
 - ✔ LIVE agent assist (shipped: while :daemon is connected the GUI pulls the
   daemon store every 3 s; changed-keys banner 'daemon updated: a, b';
-  last-writer-wins. E2E + visual confirmation pending.) — an AI agent feeds
+  last-writer-wins. E2E + visual confirmation pending.)
+
+- ✱ Planned (user reminder 2026-12-08): the agent writes INTO the console, not
+  just the variable store - full interactive control while the human watches.
+  * Daemon protocol gains EXEC/CONSOLE <line>: queued into the GUI console and
+    run through the exact same commandEnter path (assignment, evaluation,
+    :plot/:tex/:solve... everything works for agents for free).
+  * Provenance in the log: agent-typed lines echo as "agent> sin(x)/x" (distinct
+    color) so the human always sees who typed what.
+  * Read-back channel: LOGGET <n> returns the last n log lines to the agent
+    (results, errors, plot confirmations) -> a complete interaction loop
+    without touching the window itself.
+  * EXEC is async (returns "queued"); ordering preserved by the queue; GUI may
+    be closed (:daemon reconnect semantics unchanged). Trust model stays
+    localhost-only, same as the current daemon.
+  * This completes the dual-purpose story: humans type in the Console, agents
+    type through the daemon, both see one shared log + store + graph. — an AI agent feeds
   values into the app WHILE a human is using it. Building blocks exist
   (DearMathDaemon SET/GET/DEL/WATCH + GUI :daemon with push/pull); what is
   missing is the LIVE part:
