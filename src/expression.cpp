@@ -1239,6 +1239,21 @@ std::string latexNode(const Node &n)
 }
 
 } // anonymous namespace
+// Public name pool for UI autocompletion (functions + constants, sorted).
+std::vector<std::string> knownNames()
+{
+    std::vector<std::string> pool;
+    for (const auto &kv : unaryFunctions())
+        pool.push_back(kv.first);
+    for (const auto &kv : constants())
+        pool.push_back(kv.first);
+    for (const char *v : {"min", "max", "pow", "atan2"})
+        pool.emplace_back(v);
+    std::sort(pool.begin(), pool.end());
+    pool.erase(std::unique(pool.begin(), pool.end()), pool.end());
+    return pool;
+}
+
 
 //*
 //* Public API

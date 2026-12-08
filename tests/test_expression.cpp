@@ -791,6 +791,30 @@ int main()
             std::printf("ok    unset x error hints 'assign a value first'\n");
     }
 
+    // knownNames(): the TAB completion pool.
+    {
+        auto names = math::knownNames();
+        bool has = false, hasPi = false, sorted = true;
+        for (const auto &n : names)
+        {
+            if (n == "sqrt")
+                has = true;
+            if (n == "pi")
+                hasPi = true;
+        }
+        for (size_t i = 1; i < names.size(); ++i)
+            if (names[i - 1] > names[i])
+                sorted = false;
+        if (!has || !hasPi || !sorted || names.size() < 20)
+        {
+            std::printf("FAIL  knownNames: sqrt=%d pi=%d sorted=%d n=%d\n",
+                        int(has), int(hasPi), int(sorted), int(names.size()));
+            ++failures;
+        }
+        else
+            std::printf("ok    knownNames: %zu names, sorted\n", names.size());
+    }
+
     // User values shadow constants (MATLAB-style); forgetting restores them.
     {
         const double PI = 3.14159265358979323846;

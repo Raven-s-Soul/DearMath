@@ -45,6 +45,14 @@ private:
     std::vector<std::string> history;
     int historyPos = -1; // -1: fresh line, 0..history.size()-1 browsing history.
 
+    // TAB completion: candidates for the word being typed, cycled by repeated
+    // TAB presses (sin -> sinh -> sqrt ...). Pointer to the store currently
+    // passed to draw(), so the completion callback can see variable names.
+    std::vector<std::string> completions_;
+    size_t completionIdx = 0;
+    VarStore *curVars = nullptr;
+    std::vector<std::string> candidatesFor(const std::string &word) const;
+
     void commandEnter(Graph &graph, bool &showGraph, VarStore &vars);
     void handleCommand(const std::string &input, Graph &graph, bool &showGraph, VarStore &vars);
     // "a = 1+2" style assignment; returns true when the line was an assignment

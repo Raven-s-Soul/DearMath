@@ -748,8 +748,81 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
     logger.log(out, colError);
 }
 
+// Case-insensitive prefix test.
+static bool iPrefix(const std::string &s, const std::string &prefix)
+{
+    if (s.size() < prefix.size())
+        return false;
+    for (size_t i = 0; i < prefix.size(); ++i)
+        if (std::tolower(static_cast<unsigned char>(s[i])) !=
+            std::tolower(static_cast<unsigned char>(prefix[i])))
+            return false;
+    return true;
+}
+
+// Candidate pool for a partially typed word: ':' commands, or engine names
+// (functions + constants) plus the user's own stored variables.
+std::vector<std::string> Console::candidatesFor(const std::string &word) const
+{
+    std::vector<std::string> pool;
+    if (!word.empty() && word[0] == ':')
+    {
+        for (const char *cmd : {":clear", ":daemon", ":diff", ":forget", ":help", ":int", ":ode",
+                                ":ode2", ":plot", ":range", ":solve", ":sys", ":tex", ":vars"})
+            pool.emplace_back(cmd);
+    }
+    else
+    {
+        pool = math::knownNames();
+        if (curVars)
+            for (const auto &kv : curVars->all())
+                pool.push_back(kv.first);
+        std::sort(pool.begin(), pool.end());
+        pool.erase(std::unique(pool.begin(), pool.end()), pool.end());
+    }
+    std::vector<std::string> out;
+    for (const auto &n : pool)
+        if (iPrefix(n, word) && n != word)
+            out.push_back(n);
+    return out;
+}
+
 int Console::TextEditCallback(ImGuiInputTextCallbackData *data)
 {
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion)
+    {
+        // TAB: complete the identifier right before the cursor. Repeated TAB
+        // cycles through the remaining candidates.
+        int start = data->CursorPos;
+        while (start > 0 && (std::isalnum(static_cast<unsigned char>(data->Buf[start - 1])) ||
+                             data->Buf[start - 1] == '_'))
+            --start;
+        if (start > 0 && data->Buf[start - 1] == ':')
+            --start; // include the ':' of a command word
+        const std::string word(data->Buf + start, size_t(data->CursorPos - start));
+        if (word.empty())
+            return 0;
+
+        if (completions_.empty() || !iPrefix(word, completions_[0]) ||
+            word != completions_[completionIdx])
+        {
+            completions_ = candidatesFor(word);
+            completionIdx = 0;
+        }
+        else
+        {
+            completionIdx = (completionIdx + 1) % completions_.size();
+        }
+        if (completions_.empty())
+            return 0;
+
+        const std::string &m = completions_[completionIdx];
+        data->DeleteChars(start, data->CursorPos - start);
+        data->InsertChars(start, m.c_str());
+        data->BufDirty = true;
+        return 0;
+    }
+
     if (data->EventFlag != ImGuiInputTextFlags_CallbackHistory)
         return 0;
     if (data->EventKey != ImGuiKey_UpArrow && data->EventKey != ImGuiKey_DownArrow)
@@ -817,19 +890,50 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
     //* Input
     //*
 
+    curVars = &vars;
     ImGui::InputTextWithHint(
         "Console", "...", text, IM_ARRAYSIZE(text),
-        ImGuiInputTextFlags_CallbackHistory,
+        ImGuiInputTextFlags_CallbackHistory | ImGuiInputTextFlags_CallbackCompletion,
         [](ImGuiInputTextCallbackData *d) {
             return static_cast<Console *>(d->UserData)->TextEditCallback(d);
         },
         this);
+    // Show what TAB would complete to (word = trailing identifier of the line).
+    {
+        int end = int(std::strlen(text));
+        int start = end;
+        while (start > 0 && (std::isalnum(static_cast<unsigned char>(text[start - 1])) ||
+                             text[start - 1] == '_'))
+            --start;
+        if (start > 0 && text[start - 1] == ':')
+            --start;
+        const std::string word(text + start, size_t(end - start));
+        auto cands = word.empty() ? std::vector<std::string>{} : candidatesFor(word);
+        if (!cands.empty() && ImGui::IsItemFocused())
+        {
+            std::string preview;
+            size_t shown = cands.size() < 6 ? cands.size() : 6;
+            for (size_t i = 0; i < shown; ++i)
+            {
+                if (i)
+                    preview += "   ";
+                preview += cands[i];
+            }
+            if (cands.size() > shown)
+                preview += "   ...";
+            ImGui::TextDisabled("TAB: %s", preview.c_str());
+        }
+    }
+
     ImGui::SameLine();
+
     HelpMarker(
+
         "USER:\n"
         "Type a math expression and press Enter to evaluate it.\n"
         "Type :help for the list of commands.\n"
         "UP/DOWN arrows browse the command history.\n"
+        "TAB autocompletes functions, constants, variables and :commands.\n"
         "Hold SHIFT or use mouse to select text.\n"
         "CTRL+Left/Right to word jump.\n"
         "CTRL+A or Double-Click to select all.\n"

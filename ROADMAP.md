@@ -110,6 +110,22 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
   constants (MATLAB-style `pi = 3`), resolution order is user vars -> constants;
   `:forget pi` deletes the shadow and the constant comes back. x/y keep their
   free-variable meaning inside plot/analysis expressions even when assigned.
+- ✔ Console TAB autocompletion (user request 2026-12-08, 2026-12-08 evening):
+  typing a prefix (e.g. "s") shows a dim "TAB: sec  sin  sinh  sqrt  sum ..."
+  preview under the input; TAB inserts the first candidate, repeated TAB cycles
+  through the rest. Works for functions + constants + the user's stored
+  variables (math::knownNames() is the engine-side pool; Console::candidatesFor
+  merges it with VarStore names) and for ':' commands when the word starts with
+  ':'. Built on ImGui's first-class ImGuiInputTextFlags_CallbackCompletion (Tab
+  is claimed by the input while it is focused; the flag asserts against
+  AllowTabInput). Cursor-aware: completes the identifier before the caret, not
+  just the line end.
+  Status end-of-day 2026-12-08: GCC build green, 93 unit oks, ctest 7/7.
+  STILL PENDING before claiming done: MSVC local gate (build-msvc), visual GUI
+  check (does the dim TAB line + cycling feel right), then commit+push CI run.
+  PITFALL hit: knownNames() had to be defined AFTER the '} // anonymous
+  namespace' line in expression.cpp (inside the anon namespace it gets internal
+  linkage -> 'undefined reference to math::knownNames[abi:cxx11]').
 - ✔ Unit tests: expectLatex(...) pins the printer (fractions, powers, sqrt,
   abs, mod, implicit parens).
 - ✘ :steps <expr> — evaluation trace: each rewrite is {rule, before, after}; the

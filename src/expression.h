@@ -119,4 +119,8 @@ std::string formatComplex(double re, double im);
 // Compact number formatting shared by console and graph labels.
 std::string formatNumber(double v);
 
+// All function and constant names, sorted (for UI autocompletion).
+std::vector<std::string> knownNames();
+
 } // namespace math
+
