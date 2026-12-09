@@ -202,6 +202,98 @@ OdeResult solveOde(const std::function<double(double, double)> &f,
     return r;
 }
 
+OdeResult solveOdeRK45(const std::function<double(double, double)> &f,
+                       double x0, double y0, double x1, double tol)
+{
+    OdeResult r;
+    if (!finitePair(x0, y0) || !std::isfinite(x1))
+    {
+        r.error = "x0, y0 and x1 must be finite";
+        return r;
+    }
+    if (!(tol > 0.0))
+        tol = 1e-6;
+    if (x0 == x1)
+    {
+        r.points.emplace_back(x0, y0);
+        r.value = y0;
+        r.ok = true;
+        return r;
+    }
+
+    // Dormand-Prince tableau (matches MATLAB ode45).
+    const double a21 = 1.0 / 5.0;
+    const double a31 = 3.0 / 40.0, a32 = 9.0 / 40.0;
+    const double a41 = 44.0 / 45.0, a42 = -56.0 / 15.0, a43 = 32.0 / 9.0;
+    const double a51 = 19372.0 / 6561.0, a52 = -25360.0 / 2187.0,
+                 a53 = 64448.0 / 6561.0, a54 = -212.0 / 729.0;
+    const double a61 = 9017.0 / 3168.0, a62 = -355.0 / 33.0,
+                 a63 = 46732.0 / 5247.0, a64 = 49.0 / 176.0, a65 = -5103.0 / 18656.0;
+    // 5th-order solution row.
+    const double b1 = 35.0 / 384.0, b3 = 500.0 / 1113.0, b4 = 125.0 / 192.0,
+                 b5 = -2187.0 / 6784.0, b6 = 11.0 / 84.0;
+    // 4th-order solution row (embedded; only used for the error estimate).
+    const double c1 = 5179.0 / 57600.0, c3 = 7571.0 / 16695.0, c4 = 393.0 / 640.0,
+                 c5 = -92097.0 / 339200.0, c6 = 187.0 / 2100.0, c7 = 1.0 / 40.0;
+
+    const double dir = x1 > x0 ? 1.0 : -1.0;
+    double h = dir * std::fabs(x1 - x0) / 50.0; // initial guess; adapts fast
+    double x = x0;
+    double y = y0;
+    r.points.emplace_back(x, y);
+
+    int guard = 0;
+    while (x != x1 && ++guard < 100000)
+    {
+        if (std::fabs(h) > std::fabs(x1 - x))
+            h = x1 - x; // land exactly on x1 for the last step
+
+        const double k1 = f(x, y);
+        const double k2 = f(x + a21 * h, y + h * a21 * k1);
+        const double k3 = f(x + 3.0 / 10.0 * h, y + h * (a31 * k1 + a32 * k2));
+        const double k4 = f(x + 4.0 / 5.0 * h, y + h * (a41 * k1 + a42 * k2 + a43 * k3));
+        const double k5 = f(x + 8.0 / 9.0 * h,
+                            y + h * (a51 * k1 + a52 * k2 + a53 * k3 + a54 * k4));
+        const double k6 = f(x + h,
+                            y + h * (a61 * k1 + a62 * k2 + a63 * k3 + a64 * k4 + a65 * k5));
+        const double y5 = y + h * (b1 * k1 + b3 * k3 + b4 * k4 + b5 * k5 + b6 * k6);
+        const double y4 = y + h * (c1 * k1 + c3 * k3 + c4 * k4 + c5 * k5 + c6 * k6 +
+                                   c7 * f(x + h, y5));
+
+        if (!finitePair(k1, k2) || !finitePair(k3, k4) || !finitePair(k5, k6) ||
+            !std::isfinite(y5))
+        {
+            r.error = "solution blew up at x = " + std::to_string(x);
+            r.points.clear();
+            return r;
+        }
+
+        const double err = std::fabs(y5 - y4);
+        const double scale = tol * (1.0 + std::fabs(y));
+        if (err <= scale || std::fabs(h) < 1e-14)
+        {
+            x += h;
+            y = y5; // local extrapolation: keep the 5th-order value
+            r.points.emplace_back(x, y);
+        }
+        // PI-free classic controller, clamped to [0.2, 5] per step.
+        double fac = err <= 0.0 ? 5.0 : 0.9 * std::pow(scale / err, 0.2);
+        if (fac < 0.2) fac = 0.2;
+        if (fac > 5.0) fac = 5.0;
+        h = dir * std::fabs(h) * fac;
+    }
+
+    if (x != x1)
+    {
+        r.error = "too many adaptive steps";
+        r.points.clear();
+        return r;
+    }
+    r.value = y;
+    r.ok = true;
+    return r;
+}
+
 OdeResult solveOde2(const std::function<double(double, double, double)> &f,
                     double x0, double y0, double v0, double x1, double h,
                     double &finalV)

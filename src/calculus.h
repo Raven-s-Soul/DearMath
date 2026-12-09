@@ -54,6 +54,14 @@ struct OdeResult
 OdeResult solveOde(const std::function<double(double, double)> &f,
                    double x0, double y0, double x1, double h);
 
+// Adaptive Dormand-Prince RK4(5), like MATLAB's ode45: embedded 4th/5th
+// pair estimates local error; the step is rejected and retried when the
+// error exceeds tol * (1 + |y|), and h is rescaled by the standard 1/5
+// controller. Points are recorded at every accepted step; the trajectory
+// always lands exactly on x1.
+OdeResult solveOdeRK45(const std::function<double(double, double)> &f,
+                       double x0, double y0, double x1, double tol = 1e-6);
+
 // Second-order IVP y'' = f(x, y, y') as the first-order pair y' = v,
 // v' = f(x, y, v), same fixed-step RK4. points are (x, y(x)); finalV
 // holds y'(x1) and value holds y(x1).

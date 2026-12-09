@@ -284,6 +284,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
+        logger.log(out + ":ode45 <f> x0 y0 x1   adaptive RK45 (like MATLAB ode45), auto steps \n", colInfo);
         logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
         logger.log(out + ":steps <f>       evaluation trace, one line per rule \n", colInfo);
         logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
@@ -779,9 +780,13 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
     }
 
     // Analysis commands: root, integral, derivative, ODE.
-    if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode")
+    if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
+        cmd == ":ode45")
     {
-        size_t need = (cmd == ":diff") ? 1 : (cmd == ":ode") ? 4 : 2;
+        size_t need = (cmd == ":diff")   ? 1
+                      : (cmd == ":ode")  ? 4
+                      : (cmd == ":ode45") ? 3
+                                          : 2;
         std::string expr;
         std::vector<double> p;
         if (!splitTrailingNumbers(trim(input.substr(cmd.size())), need, expr, p))
@@ -790,6 +795,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
                 out += "Usage: :solve <expr(x)> <a> <b>   (root of expr in [a,b]) \n";
             else if (cmd == ":int")
                 out += "Usage: :int <expr(x)> <a> <b>   (definite integral) \n";
+            else if (cmd == ":ode45")
+                out += "Usage: :ode45 <expr(x,y)> <x0> <y0> <x1>   (adaptive RK45) \n";
             else if (cmd == ":diff")
             {
                 // :diff without a trailing x0 is symbolic:
@@ -904,10 +911,11 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             return;
         }
 
-        // :ode expr x0 y0 x1 h
-        calc::OdeResult o = calc::solveOde(
-            [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); },
-            p[0], p[1], p[2], p[3]);
+        // :ode expr x0 y0 x1 h  |  :ode45 expr x0 y0 x1 (adaptive RK45)
+        auto odeF = [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); };
+        calc::OdeResult o = (cmd == ":ode45")
+                                ? calc::solveOdeRK45(odeF, p[0], p[1], p[2])
+                                : calc::solveOde(odeF, p[0], p[1], p[2], p[3]);
         if (!o.ok)
         {
             out += o.error + " \n";
@@ -944,6 +952,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
     }
 
     // Second-order IVP: :ode2 <f(x,y,v)> x0 y0 v0 x1 h   (y'' = f)
+
     if (cmd == ":ode2")
     {
         std::string expr;
@@ -1040,7 +1049,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     if (!word.empty() && word[0] == ':')
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
-                                ":int", ":load", ":note", ":ode", ":ode2", ":plot", ":range", ":save",
+                                ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
                                 ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }

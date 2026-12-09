@@ -613,8 +613,8 @@ int main(int argc, char **argv)
     bool latexOnly = false;   // --latex: print the LaTeX form and exit
     bool stepsMode = false;   // --steps: print the evaluation trace
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
-    int analysisKind = -1;      // --solve a b / --int a b / --deriv x0
-    double analysisArg[2] = {0.0, 0.0};
+    int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
+    double analysisArg[3] = {0.0, 0.0, 0.0};
     float texSize = 28.0f;
     plot::Range plotRange;
     bool haveRange = false;
@@ -674,6 +674,15 @@ int main(int argc, char **argv)
         {
             analysisKind = 2;
             analysisArg[0] = std::atof(argv[++i]);
+            continue;
+        }
+        if (std::strcmp(argv[i], "--ode") == 0 && i + 3 < argc)
+        {
+            // Adaptive RK45 IVP: --ode x0 y0 x1 "<f(x,y)>"
+            analysisKind = 3;
+            analysisArg[0] = std::atof(argv[++i]);
+            analysisArg[1] = std::atof(argv[++i]);
+            analysisArg[2] = std::atof(argv[++i]);
             continue;
         }
         if (std::strcmp(argv[i], "--texsize") == 0 && i + 1 < argc)
@@ -768,7 +777,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -818,7 +827,7 @@ int main(int argc, char **argv)
                     "  --latex [expr]                 print the LaTeX form of an expression\n"
                     "  --steps <expr>                 step-by-step evaluation trace (rule + LaTeX)\n"
                     "  --diffsteps <expr>             differentiation, one rule per step\n"
-                    "  --solve a b / --int a b / --deriv x0   root, integral, derivative over <expr>\n");
+                    "  --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1   root, integral, d/dx, IVP\n");
         printHelp();
         return 0;
     }
@@ -899,6 +908,44 @@ int main(int argc, char **argv)
                                 st[i].from.c_str(), st[i].to.c_str());
             }
             return 0;
+        }
+
+        if (analysisKind == 3)
+        {
+            // --ode x0 y0 x1 "<f(x,y)>": adaptive RK45 initial value problem.
+            math::Expression e;
+            std::string serr;
+            if (!e.compile(expr, true, serr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"ode\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(serr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", serr.c_str());
+                return 1;
+            }
+            auto f = [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); };
+            calc::OdeResult sol = calc::solveOdeRK45(f, analysisArg[0], analysisArg[1], analysisArg[2]);
+            if (g_json)
+            {
+                if (sol.error.empty())
+                    std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"ode\",\"value\":%s,\"steps\":%d}\n",
+                                jsonEscape(expr).c_str(), math::formatNumber(sol.value).c_str(),
+                                (int)sol.points.size());
+                else
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"ode\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(sol.error).c_str());
+            }
+            else
+            {
+                if (sol.error.empty())
+                    std::printf("y(%s) = %s  (%d adaptive steps)\n",
+                                math::formatNumber(analysisArg[2]).c_str(),
+                                math::formatNumber(sol.value).c_str(), (int)sol.points.size());
+                else
+                    std::fprintf(stderr, "%s\n", sol.error.c_str());
+            }
+            return sol.error.empty() ? 0 : 1;
         }
 
         if (analysisKind >= 0)
