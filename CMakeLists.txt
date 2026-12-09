@@ -93,6 +93,7 @@ add_executable(DearMathCLI
     src/expression.cpp
     src/matrix.cpp
     src/calculus.cpp
+    src/poly.cpp
     src/plotpng.cpp
     src/texmath.cpp
     daemon/client.cpp
@@ -116,6 +117,7 @@ add_test(NAME cli_plot COMMAND DearMathCLI --json --plot cli_plot_test.png "sin(
 add_test(NAME cli_tex COMMAND DearMathCLI --json --tex cli_tex_test.png "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}")
 add_test(NAME cli_texexpr COMMAND DearMathCLI --json --texexpr cli_texexpr_test.png "(-b + sqrt(b^2 - 4*a*c))/(2*a)")
 add_test(NAME cli_steps COMMAND DearMathCLI --steps "2+3*4")
+add_test(NAME cli_solvesteps COMMAND DearMathCLI --solvesteps "x^2-5x+6")
 add_test(NAME cli_diffsteps COMMAND DearMathCLI --diffsteps "x^2*sin(x)")
 add_test(NAME cli_analysis COMMAND DearMathCLI --json --solve 0 3 "x^2-2")
 add_test(NAME cli_ode COMMAND DearMathCLI --json --ode 0 1 1 "y")
