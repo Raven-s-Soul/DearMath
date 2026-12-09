@@ -216,11 +216,14 @@ machinery) are hidden unless they are the whole expression.
   rules first, root rule last). GUI logs each step as a rich line whose [TeX]
   renders d/dx[from] 	o to; CLI --diffsteps + --json kind:"diffsteps"
   [{rule,from,to}]; ctest cli_diffsteps; E2E verified via agent injection.
-  ✔ :solvesteps <expr> <a> <b> SHIPPED: findRoot gained an optional RootStep
-  trace (iter, bracket, mid, f(mid)); each bisection step is one rich log line
-  with [TeX] showing [a, b] 
-i m, f(m). Console-only command (agent uses EXEC
-  injection); unit test asserts bracket validity of the trace.
+  ✔ :solvesteps <expr> [a b] EXACT ALGEBRA (src/poly.{h,cpp}): polynomial
+  detection from the expression, rational-root test, Ruffini synthetic
+  division deflation, quadratic formula, Cardano for irreducible cubics
+  (+ trig form for casus irreducibilis); every step is a rich line with
+  [TeX]. Non-polynomials (sin, ...) still fall back to the bisection trace,
+  now capped head+tail ("... N more bisections ...") to keep it readable.
+  Interval optional. Unit tests: Cardano x^3-x-2=1.5213797, Ruffini
+  x^2-5x+6={2,3}, quartic {+-1,+-2}, x^2+1 no real roots.
 - ✔ Typeset values from the Variables popup: "Typeset in log" button puts the
   value's LaTeX into the console log as a rich line (matrix -> real bmatrix via
   math::matrixToLatex, complex -> a + bi), rendered by the same [TeX] toggle.

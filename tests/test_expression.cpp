@@ -2,6 +2,7 @@
 // Run through ctest, or directly: ./test_expression
 
 #include "../src/expression.h"
+#include "../src/poly.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -98,6 +99,81 @@ void expectLatex(const std::string &expr, const std::string &want)
     std::printf("ok    latex %-20s = %s\n", expr.c_str(), got.c_str());
 }
 
+static int polyTests(int failures)
+{
+    // :solvesteps engine: rational roots + Ruffini + Cardano.
+    {
+        std::vector<double> cc;
+        int deg = 0;
+        std::string perr;
+        if (!poly::coefficients("x^3-x-2", cc, deg, perr) || deg != 3)
+        {
+            std::printf("FAIL  x^3-x-2 should parse as degree 3\n");
+            ++failures;
+        }
+        poly::SolveResult r1 = poly::solve(cc, deg, 1, 2);
+        if (r1.roots.size() != 1 || std::fabs(r1.roots[0] - 1.52137970680457) > 1e-9)
+        {
+            std::printf("FAIL  x^3-x-2 Cardano root (%d roots)\n", (int)r1.roots.size());
+            ++failures;
+        }
+        else
+            std::printf("ok    x^3-x-2 -> Cardano root 1.5213797\n");
+        if (poly::coefficients("sin(x)*x", cc, deg, perr))
+        {
+            std::printf("FAIL  sin(x)*x must not parse as polynomial\n");
+            ++failures;
+        }
+        else
+            std::printf("ok    sin(x)*x rejected (bisection fallback)\n");
+        if (!poly::coefficients("x^2-5x+6", cc, deg, perr))
+        {
+            std::printf("FAIL  x^2-5x+6 parse\n");
+            ++failures;
+        }
+        poly::SolveResult r2 = poly::solve(cc, deg, 0, 0);
+        bool twoRoots = r2.roots.size() == 2 &&
+                        std::fabs(r2.roots[0] - 2.0) < 1e-9 &&
+                        std::fabs(r2.roots[1] - 3.0) < 1e-9;
+        if (!twoRoots)
+        {
+            std::printf("FAIL  x^2-5x+6 -> {2,3} got %d roots\n", (int)r2.roots.size());
+            ++failures;
+        }
+        else
+            std::printf("ok    x^2-5x+6 -> Ruffini (x-2)(x-3)\n");
+        if (!poly::coefficients("x^2+1", cc, deg, perr))
+        {
+            std::printf("FAIL  x^2+1 parse\n");
+            ++failures;
+        }
+        poly::SolveResult r3 = poly::solve(cc, deg, 0, 0);
+        if (!r3.roots.empty())
+        {
+            std::printf("FAIL  x^2+1 has no real roots\n");
+            ++failures;
+        }
+        else
+            std::printf("ok    x^2+1 -> no real roots\n");
+        if (!poly::coefficients("x^4-5x^2+4", cc, deg, perr))
+        {
+            std::printf("FAIL  quartic parse\n");
+            ++failures;
+        }
+        poly::SolveResult r4 = poly::solve(cc, deg, -3, 3);
+        bool four = r4.roots.size() == 4 &&
+                    std::fabs(r4.roots[0] + 2.0) < 1e-9 &&
+                    std::fabs(r4.roots[3] - 2.0) < 1e-9;
+        if (!four)
+        {
+            std::printf("FAIL  x^4-5x^2+4 -> 4 roots got %d\n", (int)r4.roots.size());
+            ++failures;
+        }
+        else
+            std::printf("ok    x^4-5x^2+4 -> {-2,-1,1,2}\n");
+    }
+    return failures;
+}
 int main()
 {
     // Operators, precedence, associativity.
@@ -955,10 +1031,21 @@ int main()
             std::printf("ok    pi=3 shadows constant; unset restores 2*pi\n");
     }
 
+    // sqr(x) is a real function now: square, typeset as x^{2}.
+    {
+        math::Value s = math::evaluateExpression("sqr(3)");
+        if (!s.ok || std::fabs(s.number - 9.0) > 1e-12)
+        {
+            std::printf("FAIL  sqr(3) should be 9 (ok=%d re=%g)\n", s.ok, s.number);
+            ++failures;
+        }
+        else
+            std::printf("ok    sqr(3) = 9\n");
+    }
     // "did you mean" suggestions for case slips and 1-edit slips.
     {
         math::Value a = math::evaluateExpression("Sin(1)");
-        math::Value b = math::evaluateExpression("sqr(3)");
+        math::Value b = math::evaluateExpression("sqrtt(3)");
         if (a.ok || a.error.find("did you mean 'sin'") == std::string::npos)
         {
             std::printf("FAIL  Sin(1) hint: '%s'\n", a.error.c_str());
@@ -968,13 +1055,14 @@ int main()
             std::printf("ok    Sin(1) -> did you mean 'sin'\n");
         if (b.ok || b.error.find("did you mean 'sqrt'") == std::string::npos)
         {
-            std::printf("FAIL  sqr(3) hint: '%s'\n", b.error.c_str());
+            std::printf("FAIL  sqrtt(3) hint: '%s'\n", b.error.c_str());
             ++failures;
         }
         else
-            std::printf("ok    sqr(3) -> did you mean 'sqrt'\n");
+            std::printf("ok    sqrtt(3) -> did you mean 'sqrt'\n");
     }
 
+    failures = polyTests(failures);
     if (failures == 0)
     {
         std::printf("\nAll expression tests passed.\n");

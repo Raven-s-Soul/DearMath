@@ -37,8 +37,10 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 •  **Plot export** — `DearMathCLI --plot curve.png "tan(x)" --range -7 7`
     renders a real PNG (axes, nice grid, pen lifts at asymptotes) with no
     display involved — an AI agent can produce and attach figures headless.
-    The same module backs the GUI's graph view export.
-
+    The same module backs the GUI's graph view export.
+
+
+
 •  **LaTeX typesetting** — one typesetting pipeline: the AST prints to real
     LaTeX (`Expression::toLatex`) and MicroTeX renders it headless to PNG:
     `DearMathCLI --tex eq.png "\frac{-b \pm \sqrt{b^2-4ac}}{2a}"` (raw LaTeX),
@@ -57,7 +59,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     `[TeX]` (toggle the typeset formula right under the line) and `[plot]` (plot
     that line's expression in the Graph window).
 
-•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
+•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:solvesteps x^2-5x+6` (exact algebra: rational roots, Ruffini, quadratic formula, Cardano; bisection fallback for non-polynomials), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
 
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```
@@ -66,8 +68,10 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     DearMathCLI                  # interactive REPL
     ```
     In REPL/script mode you can assign variables (`rate = 0.07`, then
-    `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
-    user values shadow the constants too (`pi = 3` makes `pi*2` = 6, and
+    `capital * (1 + rate)^2`), list them (`:vars`), drop them (`:forget`),
+
+    user values shadow the constants too (`pi = 3` makes `pi*2` = 6, and
+
     `:forget pi` restores 3.14159...; only the imaginary unit `i` is reserved).
     TAB autocompletes functions, constants, your variables and :commands.
     and draw ASCII plots (`:plot a*sin(x)`, `:range -10 10`). Nonzero exit

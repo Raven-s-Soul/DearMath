@@ -77,6 +77,7 @@ const std::map<std::string, UnaryFn> &unaryFunctions()
         m.insert({"log2", +[](double v) { return std::log2(v); }});
         m.insert({"sqrt", +[](double v) { return std::sqrt(v); }});
         m.insert({"cbrt", +[](double v) { return std::cbrt(v); }});
+        m.insert({"sqr", +[](double v) { return v * v; }});
         m.insert({"abs", +[](double v) { return std::fabs(v); }});
         m.insert({"floor", +[](double v) { return std::floor(v); }});
         m.insert({"ceil", +[](double v) { return std::ceil(v); }});
@@ -1260,6 +1261,13 @@ std::string latexNode(const Node &n)
         static const std::set<std::string> funcs = {
             "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
             "sec", "csc", "cot", "ln", "log", "log10", "exp"};
+        if (n.name == "sqr" && n.args.size() == 1)
+        {
+            const Node &a = *n.args[0];
+            std::string base = isAtomic(a) ? latexNode(a)
+                                                : "\\left(" + latexNode(a) + "\\right)";
+            return base + "^{2}";
+        }
         if (n.name == "sqrt" && n.args.size() == 1)
             return "\\sqrt{" + latexNode(*n.args[0]) + "}";
         if (n.name == "abs" && n.args.size() == 1)

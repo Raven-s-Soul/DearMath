@@ -14,6 +14,8 @@ add_executable(${PROJECT_NAME}
     matrix.h
     calculus.cpp
     calculus.h
+    poly.cpp
+    poly.h
     logger.cpp
     logger.h
     plotpng.cpp

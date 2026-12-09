@@ -106,6 +106,7 @@ add_executable(test_expression
     src/expression.cpp
     src/matrix.cpp
     src/calculus.cpp
+    src/poly.cpp
 )
 add_test(NAME expression COMMAND test_expression)
 add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)

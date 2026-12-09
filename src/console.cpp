@@ -5,6 +5,7 @@
 #include "imgui_impl_opengl3_loader.h" // stripped GL loader (defs live in the imgui backend TU)
 #include "calculus.h"
 #include "expression.h"
+#include "poly.h"
 
 #include <algorithm>
 #include <fstream>
@@ -553,14 +554,22 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             logger.logMath(out, stex, std::string(), colInfo);
             return;
         }
-        std::string error;
-        if (!graph.setExpression(expr, error))
-        {
-            out += error + " \n";
-            logger.log(out, colError);
-            return;
-        }
-        showGraph = true;
+        std::string error;
+
+        if (!graph.setExpression(expr, error))
+
+        {
+
+            out += error + " \n";
+
+            logger.log(out, colError);
+
+            return;
+
+        }
+
+        showGraph = true;
+
         out += "Plotting y = " + expr + " \n";
         std::string tex;
         {
@@ -778,12 +787,17 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
     {
         std::string expr;
         std::vector<double> p;
-        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), 2, expr, p))
-        {
-            out += "Usage: :solvesteps <expr(x)> <a> <b>   (bisection, one line per step) \n";
-            logger.log(out, colError);
-            return;
-        }
+        std::string ps = trim(input.substr(cmd.size()));
+if (!splitTrailingNumbers(ps, 2, expr, p))
+{
+    p.clear();
+    if (!splitTrailingNumbers(ps, 0, expr, p))
+    {
+        out += "Usage: :solvesteps <expr(x)> [a b]   (exact when polynomial, else bisection) \n";
+        logger.log(out, colError);
+        return;
+    }
+}
         math::Expression e;
         std::string error;
         if (!e.compile(expr, true, &vars.values(), error))
@@ -792,20 +806,74 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             logger.log(out, colError);
             return;
         }
+        // Exact algebra first: polynomial -> rational roots, Ruffini,
+        // quadratic formula, Cardano. Bisection only as fallback.
+        {
+            std::vector<double> cf;
+            int deg = 0;
+            std::string perr;
+            if (poly::coefficients(expr, cf, deg, perr))
+            {
+                const double lo = p.size() == 2 ? p[0] : 0.0;
+                const double hi = p.size() == 2 ? p[1] : lo;
+                const poly::SolveResult pr = poly::solve(cf, deg, lo, hi);
+                for (const auto &st : pr.steps)
+                    logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+                if (!pr.roots.empty())
+                {
+                    double pick = pr.roots.front();
+                    if (p.size() == 2)
+                        for (double r : pr.roots)
+                            if (r >= lo && r <= hi)
+                            {
+                                pick = r;
+                                break;
+                            }
+                    vars.set("ans", pick, true);
+                    std::string all;
+                    for (size_t ri = 0; ri < pr.roots.size(); ++ri)
+                    {
+                        if (ri)
+                            all += ", ";
+                        all += math::formatNumber(pr.roots[ri]);
+                    }
+                    out += "roots: " + all + "   (x = " +
+                           math::formatNumber(pick) + " stored in ans) \n";
+                    logger.log(out, colResult);
+                }
+                else
+                {
+                    out += (pr.note.empty() ? "no real roots" : pr.note) + " \n";
+                    logger.log(out, colInfo);
+                }
+                return;
+            }
+        }
         std::vector<calc::RootStep> tr;
         calc::Result r = calc::findRoot(
             [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1], &tr);
-        for (const auto &s : tr)
+        for (size_t si = 0; si < tr.size(); ++si)
+{
+    // Long bisections: show head + tail so the trace stays readable.
+    if (tr.size() > 12 && si >= 8 && si < tr.size() - 2)
+    {
+        if (si == 8)
         {
-            std::string line = "bisect " + std::to_string(s.iter) + ": mid " +
-                               math::formatNumber(s.mid) + "  f(mid) = " +
-                               math::formatNumber(s.fm) + " \n";
-            std::string tex = "\\left[" + math::formatNumber(s.a) + ",\\ " +
-                              math::formatNumber(s.b) + "\\right] \\quad m = " +
-                              math::formatNumber(s.mid) + ",\\quad f(m) = " +
-                              math::formatNumber(s.fm);
-            logger.logMath(line, tex, std::string(), colResult);
+            out += "... " + std::to_string(tr.size() - 10) + " more bisections ... \n";
+            logger.log(out, colInfo);
         }
+        continue;
+    }
+    const auto &s = tr[si];
+    std::string line = "bisect " + std::to_string(s.iter) + ": mid " +
+                           math::formatNumber(s.mid) + "  f(mid) = " +
+                           math::formatNumber(s.fm) + " \n";
+    std::string tex = "\\left[" + math::formatNumber(s.a) + ",\\ " +
+                      math::formatNumber(s.b) + "\\right] \\quad m = " +
+                      math::formatNumber(s.mid) + ",\\quad f(m) = " +
+                      math::formatNumber(s.fm);
+    logger.logMath(line, tex, std::string(), colResult);
+}
         if (r.ok)
         {
             vars.set("ans", r.value, true);
@@ -1515,12 +1583,40 @@ bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::st
     // containing a LaTeX command (\frac, \\sqrt...) is handed to MicroTeX raw.
     const bool raw = expr.find('\\') != std::string::npos;
     if (!raw)
+{
+    // Typeset-only notation the algebra parser rejects on purpose.
+    static const std::map<std::string, std::string> bare =
+        {{"sum", "\\sum"}, {"Sigma", "\\Sigma"},
+         {"prod", "\\prod"}, {"infinity", "\\infty"},
+         {"inf", "\\infty"}};
+    auto bit = bare.find(trim(expr));
+    if (bit != bare.end())
+    {
+        latexOut = bit->second;
+    }
+    else if ((expr.rfind("diff(", 0) == 0 ||
+              expr.rfind("derivative(", 0) == 0) &&
+             expr.back() == ')')
+    {
+        const std::string pre = expr.rfind("diff(", 0) == 0
+                                      ? std::string("diff(")
+                                      : std::string("derivative(");
+        const std::string inner =
+            expr.substr(pre.size(), expr.size() - pre.size() - 1);
+        math::Expression ie;
+        if (!ie.compileSymbolic(inner, errOut))
+            return false;
+        latexOut = "\\frac{d}{dx}\\left(" + ie.toLatex() +
+                   "\\right)";
+    }
+    else
     {
         math::Expression e;
         if (!e.compileSymbolic(expr, errOut))
             return false;
         latexOut = e.toLatex();
     }
+}
     else
     {
         latexOut = expr;
