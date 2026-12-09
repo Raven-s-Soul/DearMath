@@ -601,14 +601,19 @@ int main()
     // Matrix layer: literals, operators and the mixed evaluator.
     {
         std::string err;
-        math::Matrix v, m, bad;
+        math::Matrix v, m, bad, sm, colv, smn;
         bool okFlat = math::parseArrayLiteral("[1, 2, 3]", v, err) && v.rows == 1 && v.cols == 3;
         bool okNest = math::parseArrayLiteral("[[1, 2], [3, 4]]", m, err) && m.rows == 2 && m.cols == 2 && m.at(1, 0) == 3.0;
         bool raggedRejected = !math::parseArrayLiteral("[[1, 2], [3]]", bad, err);
-        if (!okFlat || !okNest || !raggedRejected)
+        bool okSemi = math::parseArrayLiteral("[1, 2; 3, 4]", sm, err) && sm.rows == 2 &&
+                      sm.cols == 2 && sm.at(1, 0) == 3.0;
+        bool okCol = math::parseArrayLiteral("[1; 2]", colv, err) && colv.rows == 2 && colv.cols == 1;
+        bool okSemiNest = math::parseArrayLiteral("[[1, 2]; [3, 4]]", smn, err) && smn.rows == 2 &&
+                          smn.cols == 2 && smn.at(1, 1) == 4.0;
+        if (!okFlat || !okNest || !raggedRejected || !okSemi || !okCol || !okSemiNest)
         {
-            std::printf("FAIL  matrix literals (flat=%d nest=%d ragged_rejected=%d: %s)\n",
-                        okFlat, okNest, raggedRejected, err.c_str());
+            std::printf("FAIL  matrix literals (flat=%d nest=%d ragged_rejected=%d semi=%d col=%d semenest=%d: %s)\n",
+                        okFlat, okNest, raggedRejected, okSemi, okCol, okSemiNest, err.c_str());
             ++failures;
         }
         else

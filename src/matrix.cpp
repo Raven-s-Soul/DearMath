@@ -99,8 +99,9 @@ bool parseArrayLiteral(const std::string &src, Matrix &out, std::string &error)
     std::vector<std::vector<double>> rows;
     if (inner.front() == '[')
     {
-        // Rows of the form "[a, b], [c, d]".
-        for (const std::string &rowText : splitTopLevel(inner, ','))
+        // Rows of the form "[a, b], [c, d]" or "[a, b]; [c, d]".
+        char rowSep = inner.find(';') != std::string::npos ? ';' : ',';
+        for (const std::string &rowText : splitTopLevel(inner, rowSep))
         {
             std::string r = trimWs(rowText);
             if (r.size() < 2 || r.front() != '[' || r.back() != ']')
@@ -127,21 +128,30 @@ bool parseArrayLiteral(const std::string &src, Matrix &out, std::string &error)
     }
     else
     {
-        // Flat list: stored as a single row.
-        std::vector<double> row;
-        for (const std::string &cell : splitTopLevel(inner, ','))
+        // Flat list, with ';' as an optional row separator: [1, 2; 3, 4]
+        // is the matrix [[1,2],[3,4]]; without ';' a single row.
+        for (const std::string &rowText : splitTopLevel(inner, ';'))
         {
-            std::string c = trimWs(cell);
-            char *end = nullptr;
-            double v = std::strtod(c.c_str(), &end);
-            if (c.empty() || (end && *end != '\0'))
+            std::vector<double> row;
+            for (const std::string &cell : splitTopLevel(trimWs(rowText), ','))
             {
-                error = "not a number in array literal: '" + c + "'";
+                std::string c = trimWs(cell);
+                char *end = nullptr;
+                double v = std::strtod(c.c_str(), &end);
+                if (c.empty() || (end && *end != '\0'))
+                {
+                    error = "not a number in array literal: '" + c + "'";
+                    return false;
+                }
+                row.push_back(v);
+            }
+            if (row.empty())
+            {
+                error = "empty row in array literal";
                 return false;
             }
-            row.push_back(v);
+            rows.push_back(std::move(row));
         }
-        rows.push_back(std::move(row));
     }
 
     if (rows.empty())

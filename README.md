@@ -28,9 +28,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Event-driven render loop** — sleeps when idle (no CPU burn), refreshes on any event, including clicks in detached viewport windows
 
-•  **Variables window** — tracks every variable in one place: your assignments (`a = 1+2`, `v = [1,2,3]`, `m = [[1,2],[3,4]]`) and auto-generated ones (`ans`, tagged `(auto)`); click a row to edit scalars by expression or matrices with a cell grid, and every change is echoed to the Logs window
+•  **Variables window** — tracks every variable in one place: your assignments (`a = 1+2`, `v = [1,2,3]`, `m = [1,2;3,4]` (also `[[1,2],[3,4]]`)) and auto-generated ones (`ans`, tagged `(auto)`); click a row to edit scalars by expression or matrices with a cell grid, and every change is echoed to the Logs window
 
-•  **Vectors, matrices, complex numbers** — matrix literals and mixed math in the console **and the CLI** (`v = [1,2,3]`, `m = [[1,2],[3,4]]`, `2*v`, `m*m`, `det(m)`), plus `norm`, `cross`, `inv`, `eye`, `solve(m, b)` for linear systems, `element(r, c, m)`, `trace(m)` (and `tr(m)` = transpose), and statistics over all elements (`sum`, `mean`, `std`, `var`, `median`, `min`, `max`, `len`); complex numbers with `i` (`(3+4i)*(1-i)`, `sqrt(-4) = 2i`, `exp(i*pi) = -1`, `abs(3+4i) = 5`) in both console and CLI
+•  **Vectors, matrices, complex numbers** — matrix literals and mixed math in the console **and the CLI** (`v = [1,2,3]`, `m = [1,2;3,4]` (also `[[1,2],[3,4]]`), `2*v`, `m*m`, `det(m)`), plus `norm`, `cross`, `inv`, `eye`, `solve(m, b)` for linear systems, `element(r, c, m)`, `trace(m)` (and `tr(m)` = transpose), and statistics over all elements (`sum`, `mean`, `std`, `var`, `median`, `min`, `max`, `len`); complex numbers with `i` (`(3+4i)*(1-i)`, `sqrt(-4) = 2i`, `exp(i*pi) = -1`, `abs(3+4i) = 5`) in both console and CLI
 
 •  **Plot export** — `DearMathCLI --plot curve.png "tan(x)" --range -7 7`
     renders a real PNG (axes, nice grid, pen lifts at asymptotes) with no

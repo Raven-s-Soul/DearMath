@@ -266,7 +266,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         out.clear();
         logger.log(out + "Type an expression to evaluate it (e.g. 2+3*sin(pi/4)). \n", colInfo);
         logger.log(out + "Assign a variable:  a = 1 + 2*3  (reusable later) \n", colInfo);
-        logger.log(out + "Vectors/matrices:  v = [1, 2, 3]   m = [[1,2],[3,4]] \n", colInfo);
+        logger.log(out + "Vectors/matrices:  v = [1, 2, 3]   m = [1,2;3,4] = [[1,2],[3,4]] \n", colInfo);
         logger.log(out + "Matrix math:  2*v  m*m  det(m)  dot(a,b)  tr(m)  norm(v)  cross(a,b) \n", colInfo);
         logger.log(out + "             inv(m)  eye(3)  solve(m,b)  element(row,col,m) \n", colInfo);
         logger.log(out + "Complex:  i = sqrt(-1)   (3+4i)*(1-i)   abs(3+4i)  conj(3+4i)  arg(3+4i) \n", colInfo);

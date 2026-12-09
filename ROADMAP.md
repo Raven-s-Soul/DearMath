@@ -237,7 +237,9 @@ i m, f(m). Console-only command (agent uses EXEC
 - ✔ Tab-completion for functions, constants, commands and variable names.
 - ✘ History search (Ctrl+R style) instead of plain Up/Down.
 - `:vars` and `:forget <name>` exist. ✘ `:save` / `:load` session.
-- ✘ Multi-line input for matrix literals.
+- ✔ Matrix literals gained ';' row separators anywhere they are accepted:
+  `[1,2;3,4]` (matrix), `[5;6]` (column vector), `[[1,2];[3,4]]` — inline in any
+  expression (`det([1,2;3,4])`, `m*[5;6]`), not just on assignment.
 
 ### Graph window
 - ✔ Break detection: asymptote signature (opposite outside edges / >3-panel
