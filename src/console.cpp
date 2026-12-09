@@ -271,6 +271,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + "             inv(m)  eye(3)  solve(m,b)  element(row,col,m) \n", colInfo);
         logger.log(out + "Complex:  i = sqrt(-1)   (3+4i)*(1-i)   abs(3+4i)  conj(3+4i)  arg(3+4i) \n", colInfo);
         logger.log(out + "Each result is also stored in the auto variable 'ans' \n", colInfo);
+        logger.log(out + "Up/Down: command history   -   type a prefix first to search it \n", colInfo);
         logger.log(out + ":help            show this help \n", colInfo);
         logger.log(out + ":clear           clear the log panel \n", colInfo);
         logger.log(out + ":vars            list all variables \n", colInfo);
@@ -1081,29 +1082,68 @@ int Console::TextEditCallback(ImGuiInputTextCallbackData *data)
     const std::string *entry = nullptr;
     static const std::string empty;
 
+    // MATLAB-style: with text already typed, Up/Down jump between history
+    // entries starting with that prefix; without text, plain browsing.
+    const std::string prefix(data->Buf, size_t(data->BufTextLen));
+    const auto startsWith = [&](const std::string &s)
+    {
+        return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
+    };
+
     if (data->EventKey == ImGuiKey_UpArrow)
     {
         if (history.empty())
             return 0;
-        if (historyPos == -1)
-            historyPos = int(history.size()) - 1;
-        else if (historyPos > 0)
-            --historyPos;
-        entry = &history[size_t(historyPos)];
+        if (!prefix.empty())
+        {
+            int from = historyPos == -1 ? int(history.size()) - 1 : historyPos - 1;
+            for (int i = from; i >= 0; --i)
+                if (startsWith(history[size_t(i)]))
+                {
+                    historyPos = i;
+                    entry = &history[size_t(i)];
+                    break;
+                }
+            if (!entry)
+                return 0; // keep what the user typed
+        }
+        else
+        {
+            if (historyPos == -1)
+                historyPos = int(history.size()) - 1;
+            else if (historyPos > 0)
+                --historyPos;
+            entry = &history[size_t(historyPos)];
+        }
     }
     else // DownArrow
     {
         if (historyPos == -1)
             return 0;
-        ++historyPos;
-        if (historyPos >= int(history.size()))
+        if (!prefix.empty())
         {
-            historyPos = -1;
-            entry = &empty;
+            for (int i = historyPos + 1; i < int(history.size()); ++i)
+                if (startsWith(history[size_t(i)]))
+                {
+                    historyPos = i;
+                    entry = &history[size_t(i)];
+                    break;
+                }
+            if (!entry)
+                entry = &empty; // back to a fresh line with nothing matched
         }
         else
         {
-            entry = &history[size_t(historyPos)];
+            ++historyPos;
+            if (historyPos >= int(history.size()))
+            {
+                historyPos = -1;
+                entry = &empty;
+            }
+            else
+            {
+                entry = &history[size_t(historyPos)];
+            }
         }
     }
 
