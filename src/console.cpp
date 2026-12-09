@@ -662,7 +662,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         for (size_t i = 0; i < st.size(); ++i)
         {
-            std::string tex = "\frac{d}{dx}\left[" + st[i].from + "\right] \to " + st[i].to;
+            std::string tex = "\frac{d}{dx}\\left[" + st[i].from + "\right] \to " + st[i].to;
             std::string line = "d/dx step " + std::to_string(i) + " (" + st[i].rule + "): " +
                                st[i].from + " -> " + st[i].to + " \n";
             logger.logMath(line, tex, std::string(), colResult);
@@ -800,9 +800,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             std::string line = "bisect " + std::to_string(s.iter) + ": mid " +
                                math::formatNumber(s.mid) + "  f(mid) = " +
                                math::formatNumber(s.fm) + " \n";
-            std::string tex = "\left[" + math::formatNumber(s.a) + ",\ " +
-                              math::formatNumber(s.b) + "\right] \ni m = " +
-                              math::formatNumber(s.mid) + ",\quad f(m) = " +
+            std::string tex = "\\left[" + math::formatNumber(s.a) + ",\\ " +
+                              math::formatNumber(s.b) + "\right] \\quad m = " +
+                              math::formatNumber(s.mid) + ",\\quad f(m) = " +
                               math::formatNumber(s.fm);
             logger.logMath(line, tex, std::string(), colResult);
         }
@@ -897,7 +897,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             {
                 vars.set("ans", r.value, true);
                 out += "root x = " + math::formatNumber(r.value) + "   (stored in ans) \n";
-                logger.logMath(out, "f(x) = 0 \ni x = " + math::formatNumber(r.value),
+                logger.logMath(out, "f(x) = 0 \\quad x = " + math::formatNumber(r.value),
                                expr, colResult);
             }
             else
@@ -917,9 +917,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
                 vars.set("ans", r.value, true);
                 out += "integral = " + math::formatNumber(r.value) + "   (stored in ans) \n";
                 logger.logMath(out,
-                               "\int_{" + math::formatNumber(p[0]) + "}^{" +
+                               "\\int_{" + math::formatNumber(p[0]) + "}^{" +
                                    math::formatNumber(p[1]) + "} " + e.toLatex() +
-                                   "\,dx = " + math::formatNumber(r.value),
+                                   "\\,dx = " + math::formatNumber(r.value),
                                expr, colResult);
             }
             else
@@ -940,7 +940,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
                 out += "f'(" + math::formatNumber(p[0]) + ") = " + math::formatNumber(r.value) +
                        "   (stored in ans) \n";
                 logger.logMath(out,
-                               "\frac{d}{dx}\left[" + e.toLatex() +
+                               "\frac{d}{dx}\\left[" + e.toLatex() +
                                    "\right]_{x=" + math::formatNumber(p[0]) +
                                    "} = " + math::formatNumber(r.value),
                                expr, colResult);
@@ -968,8 +968,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         out += "y(" + math::formatNumber(p[2]) + ") = " +
                math::formatNumber(o.points.back().second) + "   (stored in ans) \n";
         logger.logMath(out,
-                       "y' = " + e.toLatex() + "\ni y(" + math::formatNumber(p[0]) +
-                           ") = " + math::formatNumber(p[1]) + ",\quad y(" +
+                       "y' = " + e.toLatex() + "\\quad y(" + math::formatNumber(p[0]) +
+                           ") = " + math::formatNumber(p[1]) + ",\\quad y(" +
                            math::formatNumber(p[2]) + ") = " +
                            math::formatNumber(o.points.back().second),
                        std::string(), colResult);
@@ -1512,7 +1512,7 @@ void Console::daemonPush(const std::string &name, VarStore &vars)
 bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::string &errOut)
 {
     // Dual path: natural math input goes through the AST printer; anything
-    // containing a LaTeX command (\frac, \sqrt...) is handed to MicroTeX raw.
+    // containing a LaTeX command (\frac, \\sqrt...) is handed to MicroTeX raw.
     const bool raw = expr.find('\\') != std::string::npos;
     if (!raw)
     {
