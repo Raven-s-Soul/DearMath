@@ -56,6 +56,7 @@ private:
     // TAB presses (sin -> sinh -> sqrt ...). Pointer to the store currently
     // passed to draw(), so the completion callback can see variable names.
     std::vector<std::string> completions_;
+    std::string completionWord_; // word at the first TAB of a cycle
     size_t completionIdx = 0;
     VarStore *curVars = nullptr;
     // Minimal paper view window (toggled by :note, closed by its X button).

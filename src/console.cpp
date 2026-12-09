@@ -1203,20 +1203,29 @@ int Console::TextEditCallback(ImGuiInputTextCallbackData *data)
         if (word.empty())
             return 0;
 
-        if (completions_.empty() || !iPrefix(word, completions_[0]) ||
-            word != completions_[completionIdx])
+        // tcsh-style cycling: the candidate list is frozen at the first TAB
+        // and later TABs rotate through it, wrapping back to the original
+        // word. (Rebuilding the list per TAB used to collapse to a
+        // single-candidate list, e.g. cos->cosh, and cycle forever on it.)
+        const std::string current = completionIdx < completions_.size()
+                                        ? completions_[completionIdx]
+                                        : completionWord_;
+        if (completions_.empty() || word != current)
         {
             completions_ = candidatesFor(word);
+            completionWord_ = word;
             completionIdx = 0;
+            if (completions_.empty())
+                return 0;
         }
         else
         {
-            completionIdx = (completionIdx + 1) % completions_.size();
+            // +1 slot past the list = back to the word the user typed.
+            completionIdx = (completionIdx + 1) % (completions_.size() + 1);
         }
-        if (completions_.empty())
-            return 0;
-
-        const std::string &m = completions_[completionIdx];
+        const std::string m = completionIdx < completions_.size()
+                                  ? completions_[completionIdx]
+                                  : completionWord_;
         data->DeleteChars(start, data->CursorPos - start);
         data->InsertChars(start, m.c_str());
         data->BufDirty = true;
