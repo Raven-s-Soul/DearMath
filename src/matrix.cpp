@@ -411,6 +411,50 @@ static bool gaussReduce(Matrix &a, std::vector<double> &rhsFlat, int rhsCols,
     return true;
 }
 
+bool matRref(const Matrix &a, Matrix &out, int &rank, std::string &error)
+{
+    if (a.rows <= 0 || a.cols <= 0)
+    {
+        error = "rref() needs a non-empty matrix";
+        return false;
+    }
+    out = a;
+    rank = 0;
+    int row = 0;
+    for (int col = 0; col < out.cols && row < out.rows; ++col)
+    {
+        // Partial pivoting: biggest magnitude in this column at/below `row`.
+        int piv = row;
+        double best = std::fabs(out.at(row, col));
+        for (int r = row + 1; r < out.rows; ++r)
+        {
+            double v = std::fabs(out.at(r, col));
+            if (v > best) { best = v; piv = r; }
+        }
+        if (best < 1e-12)
+            continue; // free column
+        if (piv != row)
+            for (int k = 0; k < out.cols; ++k)
+                std::swap(out.at(row, k), out.at(piv, k));
+        const double d = out.at(row, col);
+        for (int k = 0; k < out.cols; ++k)
+            out.at(row, k) /= d;
+        for (int r = 0; r < out.rows; ++r)
+        {
+            if (r == row)
+                continue;
+            const double f = out.at(r, col);
+            if (f == 0.0)
+                continue;
+            for (int k = 0; k < out.cols; ++k)
+                out.at(r, k) -= f * out.at(row, k);
+        }
+        ++row;
+        ++rank;
+    }
+    return true;
+}
+
 bool matInv(const Matrix &a, Matrix &out, std::string &error)
 {
     if (!a.isSquare())
@@ -643,6 +687,27 @@ struct Parser
             return true;
         };
 
+        if (name == "rref" || name == "rank")
+        {
+            // rref() -> reduced row echelon form; rank() -> pivot count.
+            if (args.size() != 1 || !needMatrix(0))
+                return false;
+            Matrix rr;
+            int rk = 0;
+            if (!matRref(args[0].m, rr, rk, tz.error))
+                return false;
+            if (name == "rank")
+            {
+                out.isMatrix = false;
+                out.number = double(rk);
+            }
+            else
+            {
+                out.isMatrix = true;
+                out.m = rr;
+            }
+            return true;
+        }
         if (name == "det")
         {
             if (args.size() != 1 || !needMatrix(0))

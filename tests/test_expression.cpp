@@ -811,6 +811,25 @@ int main()
             std::printf("ok    unset x error hints 'assign a value first'\n");
     }
 
+    // rref()/rank(): Gauss-Jordan with partial pivoting (matrix layer).
+    {
+        const std::map<std::string, math::Matrix> none;
+        math::MatResult rr = math::matEval("rref([2,1;4,2])", none);
+        bool m1ok = rr.ok && rr.isMatrix && rr.matrix.rows == 2 && rr.matrix.cols == 2 &&
+                    closeTo(rr.matrix.at(0, 1), 0.5, 1e-9) && closeTo(rr.matrix.at(1, 1), 0.0, 1e-9);
+        math::MatResult k1 = math::matEval("rank([1,2;2,4;3,6])", none);
+        bool r1 = k1.ok && !k1.isMatrix && closeTo(k1.number, 1.0, 1e-9);
+        math::MatResult k2 = math::matEval("rank([[1,2,3],[2,4,7],[1,2,5]])", none);
+        bool r2 = k2.ok && !k2.isMatrix && closeTo(k2.number, 2.0, 1e-9);
+        if (!m1ok || !r1 || !r2)
+        {
+            std::printf("FAIL  rref/rank (rref=%d rank1=%d rank2=%d)" "\n", m1ok, r1, r2);
+            ++failures;
+        }
+        else
+            std::printf("ok    rref/rank: Gauss-Jordan pivoting correct" "\n");
+    }
+
     // differentiateSteps(): rule-by-rule trace.
     {
         math::Expression e;

@@ -63,6 +63,10 @@ bool matInv(const Matrix &a, Matrix &out, std::string &error);
 // returned with the same shape as b (1xN for a flat literal).
 bool matSolve(const Matrix &a, const Matrix &b, Matrix &out, std::string &error);
 
+// Gauss-Jordan reduced row echelon form (partial pivoting; rows of zeros
+// sink to the bottom). Also gives the rank via the number of pivots.
+bool matRref(const Matrix &a, Matrix &out, int &rank, std::string &error);
+
 // Result of the mixed scalar/matrix expression layer.
 struct MatResult
 {
