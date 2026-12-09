@@ -19,10 +19,12 @@ struct LogMessage
     std::string latex;
     std::string expr;
     bool showTex = false;
+    float texScale = 1.f; // supersample factor of the cached textures
     unsigned int tex = 0;
     // Dark-ink render used by the minimal Notebook window (lazy, cached).
     unsigned int ink = 0;
     int inkW = 0, inkH = 0;
+    float inkScale = 1.f;
     int texW = 0, texH = 0;
 
     LogMessage(const std::string &msg, const ImVec4 &col)

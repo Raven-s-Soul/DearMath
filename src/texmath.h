@@ -23,10 +23,15 @@ struct Image
     int width = 0;
     int height = 0;
     std::vector<uint8_t> rgba; // width*height*4, top-down, premultiplied not used
+    // >1 when rendered supersampled: draw at width/height divided by this to
+    // get fontSizePx visual size with real detail (fixes GL_LINEAR blur).
+    float displayScale = 1.f;
 };
 
-// Render one LaTeX formula (no $ delimiters). fontSizePx is the text size.
-// color is 0xAARRGGBB. Returns an empty image on parse failure.
-Image render(const std::string &latex, float fontSizePx, std::uint32_t color = 0xFFFFFFFFu);
+// Render one LaTeX formula (no $ delimiters). fontSizePx is the visual text
+// size; ss (>=1) supersamples: rasterizes at fontSizePx*ss, caller must
+// display the image at 1/ss. color is 0xAARRGGBB. Empty image on failure.
+Image render(const std::string &latex, float fontSizePx,
+             std::uint32_t color = 0xFFFFFFFFu, float ss = 1.f);
 
 } // namespace texmath

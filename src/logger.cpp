@@ -73,9 +73,10 @@ void Logger::draw(bool *p_open)
             if (log.tex)
             {
                 const float maxW = 560.0f;
-                float sc = log.texW > maxW ? maxW / (float)log.texW : 1.0f;
+                const float baseW = log.texW / log.texScale;
+                float sc = baseW > maxW ? maxW / baseW : 1.0f;
                 ImGui::Image((ImTextureID)(intptr_t)log.tex,
-                             ImVec2(log.texW * sc, log.texH * sc));
+                             ImVec2(baseW * sc, log.texH * sc / log.texScale));
             }
             else
                 ImGui::TextDisabled("(could not typeset this line)");
@@ -94,14 +95,26 @@ void Logger::draw(bool *p_open)
 
 // Render the line's LaTeX (single pipeline: engine -> LaTeX -> texmath
 // software raster) into a cached GL texture.
+// Sharp text policy: the stripped GL loader has no mipmaps, so minification
+// below 1/2 would alias. Render at 2x the final display size (bilinear then
+// averages exact 2x2 blocks): formulas wider than maxW are typeset smaller
+// instead of scaled down at draw time.
 static bool uploadTex(const std::string &latex, float size, unsigned inkColor,
-                      unsigned &tex, int &w, int &h)
+                      float maxW, unsigned &tex, int &w, int &h, float &scaleOut)
 {
     if (!texmath::init("fonts"))
         return false;
-    texmath::Image im = texmath::render(latex, size, inkColor);
+    constexpr float ss = 2.0f;
+    texmath::Image im = texmath::render(latex, size, inkColor, ss);
     if (im.rgba.empty())
         return false;
+    if (im.width > 2.05f * maxW) // refit: smaller font, still 2x the clamp
+    {
+        float fit = (2.0f * maxW) / (float)im.width;
+        im = texmath::render(latex, size * fit, inkColor, ss);
+        if (im.rgba.empty())
+            return false;
+    }
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -112,18 +125,21 @@ static bool uploadTex(const std::string &latex, float size, unsigned inkColor,
                  GL_RGBA, GL_UNSIGNED_BYTE, im.rgba.data());
     w = im.width;
     h = im.height;
+    scaleOut = im.displayScale;
     return true;
 }
 
 void Logger::typesetInto(LogMessage &log)
 {
-    uploadTex(log.latex, 24.0f, 0xFFE8D4A0u, log.tex, log.texW, log.texH);
+    uploadTex(log.latex, 24.0f, 0xFFE8D4A0u, 560.0f, log.tex, log.texW, log.texH,
+              log.texScale);
 }
 
 // Notebook palette: near-black ink for the white "paper" window.
 void Logger::typesetInk(LogMessage &log)
 {
-    uploadTex(log.latex, 30.0f, 0xFF1A1A1Eu, log.ink, log.inkW, log.inkH);
+    uploadTex(log.latex, 30.0f, 0xFF1A1A1Eu, 600.0f, log.ink, log.inkW, log.inkH,
+              log.inkScale);
 }
 
 // Minimal paper view: one line per log entry, formulas typeset by default,
@@ -145,9 +161,10 @@ void Logger::drawNotebook(bool *p_open)
                 if (log.ink)
                 {
                     const float maxW = 600.0f;
-                    float sc = log.inkW > maxW ? maxW / (float)log.inkW : 1.0f;
+                    const float baseW = log.inkW / log.inkScale;
+                    float sc = baseW > maxW ? maxW / baseW : 1.0f;
                     ImGui::Image((ImTextureID)(intptr_t)log.ink,
-                                 ImVec2(log.inkW * sc, log.inkH * sc));
+                                 ImVec2(baseW * sc, log.inkH * sc / log.inkScale));
                     ImGui::Spacing();
                     continue;
                 }

@@ -1410,11 +1410,21 @@ bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::st
         errOut = "tex fonts not found (place ./fonts/latinmodern-math.clm2 next to DearMath)";
         return false;
     }
-    texmath::Image im = texmath::render(latexOut, 28.0f, 0xFFFFFFFFu);
+    texmath::Image im = texmath::render(latexOut, 28.0f, 0xFFFFFFFFu, 2.0f);
     if (im.rgba.empty())
     {
         errOut = "could not typeset formula";
         return false;
+    }
+    if (im.width > 2.05f * 720.0f) // keep the exact-2x sharp ratio
+    {
+        float fit = (2.0f * 720.0f) / (float)im.width;
+        im = texmath::render(latexOut, 28.0f * fit, 0xFFFFFFFFu, 2.0f);
+        if (im.rgba.empty())
+        {
+            errOut = "could not typeset formula";
+            return false;
+        }
     }
 
     if (!m_formulaTex)
@@ -1428,6 +1438,7 @@ bool Console::texTypeset(const std::string &expr, std::string &latexOut, std::st
                  GL_RGBA, GL_UNSIGNED_BYTE, im.rgba.data());
     m_formulaW = im.width;
     m_formulaH = im.height;
+    m_formulaScale = im.displayScale;
     return true;
 }
 
@@ -1437,8 +1448,9 @@ void Console::drawFormulaWindow()
         return;
     ImGui::Begin("Formula", &m_showFormula);
     const float maxW = 720.0f;
-    float scale = m_formulaW > maxW ? maxW / (float)m_formulaW : 1.0f;
+    const float baseW = m_formulaW / m_formulaScale;
+    float scale = baseW > maxW ? maxW / baseW : 1.0f;
     ImGui::Image((ImTextureID)(intptr_t)m_formulaTex,
-                 ImVec2(m_formulaW * scale, m_formulaH * scale));
+                 ImVec2(baseW * scale, m_formulaH * scale / m_formulaScale));
     ImGui::End();
 }

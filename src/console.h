@@ -83,6 +83,7 @@ private:
     unsigned int m_formulaTex = 0; // GL texture id (0 = none)
 
     int m_formulaW = 0, m_formulaH = 0;
+    float m_formulaScale = 1.f; // supersample factor (display at 1/scale)
 
     bool m_showFormula = false;
 

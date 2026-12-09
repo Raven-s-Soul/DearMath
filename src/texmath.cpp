@@ -239,13 +239,13 @@ private:
         return p;
     }
 
-    // Nonzero-winding scanline fill, 2x supersampled vertically, partial
-    // horizontal coverage at span edges.
+    // Nonzero-winding scanline fill, supersampled vertically, partial
+    // horizontal coverage at span edges. SS=4 keeps thin math stems sharp.
     void fillPolys(const std::vector<Poly> &polys)
     {
         if (!dst_ || polys.empty())
             return;
-        const int SS = 2;
+        const int SS = 4;
         std::vector<float> cov; // per-pixel accumulation for this fill
         cov.assign((size_t)W_ * H_, 0.f);
 
@@ -465,15 +465,18 @@ bool init(const std::string &fontsDir)
 
 bool available() { return microtex::MicroTeX::isInited(); }
 
-Image render(const std::string &latex, float fontSizePx, std::uint32_t color)
+Image render(const std::string &latex, float fontSizePx, std::uint32_t color, float ss)
 {
     Image img;
     if (!available())
         return img;
+    if (ss < 1.f)
+        ss = 1.f;
+    const float renderPx = fontSizePx * ss;
     microtex::Render *r = nullptr;
     try
     {
-        r = microtex::MicroTeX::parse(latex, 0, fontSizePx, 0,
+        r = microtex::MicroTeX::parse(latex, 0, renderPx, 0,
                                       (color)/*ARGB passed through*/, true);
     }
     catch (...)
@@ -482,7 +485,7 @@ Image render(const std::string &latex, float fontSizePx, std::uint32_t color)
     }
     if (!r)
         return img;
-    const int pad = 6;
+    const int pad = (int)(6 * ss);
     int w = r->getWidth() + 2 * pad;
     int hAsc = r->getHeight();          // above baseline (incl. ratio)
     int hDep = r->getDepth();
@@ -494,6 +497,7 @@ Image render(const std::string &latex, float fontSizePx, std::uint32_t color)
     }
     img.width = w;
     img.height = h;
+    img.displayScale = ss;
     img.rgba.assign((size_t)w * h * 4, 0);
     SoftCanvas canvas;
     canvas.rasterInto(img.rgba, w, h, 0, 0);
