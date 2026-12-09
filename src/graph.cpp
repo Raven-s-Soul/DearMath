@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <numeric>
 #include <cmath>
 
 bool Graph::compileNow()
@@ -23,6 +24,8 @@ bool Graph::compileNow()
 bool Graph::setExpression(const std::string &expr, std::string &error)
 {
     exprText_ = expr;
+    trigMode_ = expr.find("sin") != std::string::npos || expr.find("cos") != std::string::npos ||
+                expr.find("tan") != std::string::npos;
     series_.clear(); // a fresh function drops the old :ode overlay
     inputDirty_ = true;
     if (!compileNow())
@@ -40,6 +43,44 @@ void Graph::resetView()
     yMin_ = -10.0;
     yMax_ = 10.0;
     autoFitY_ = true;
+}
+
+// step = pi * num/den from a fixed family; pick the member closest (in log)
+// to range/targetLines. Labels divide by gcd so 2*(pi/4) prints as pi/2.
+Graph::PiStep Graph::piStep(double range, int targetLines)
+{
+    static const PiStep fam[] = {{1, 12}, {1, 6}, {1, 4}, {1, 3}, {1, 2}, {1, 1},
+                                 {2, 1}, {4, 1}, {8, 1}, {16, 1}, {32, 1}, {64, 1}};
+    const double want = range / (targetLines > 0 ? targetLines : 1);
+    PiStep best = fam[0];
+    double bestErr = 1e30;
+    for (const PiStep &p : fam)
+    {
+        const double v = 3.14159265358979323846 * p.num / p.den;
+        const double err = std::fabs(std::log(v / want));
+        if (err < bestErr)
+        {
+            bestErr = err;
+            best = p;
+        }
+    }
+    return best;
+}
+
+std::string Graph::piLabel(long long n, PiStep s)
+{
+    long long num = n * s.num;
+    long long den = s.den;
+    if (num == 0)
+        return "0";
+    long long a = num < 0 ? -num : num;
+    long long g = std::gcd(a, den);
+    a /= g;
+    den /= g;
+    std::string sign = num < 0 ? "-" : "";
+    if (den == 1)
+        return a == 1 ? sign + "pi" : sign + std::to_string(a) + "pi";
+    return (a == 1 ? sign + "pi" : sign + std::to_string(a) + "pi") + "/" + std::to_string(den);
 }
 
 double Graph::niceStep(double range, int targetLines)
@@ -139,6 +180,7 @@ void Graph::exportPng()
         return;
     }
     plot::Range r;
+    r.trig = trigMode_;
     r.xmin = xMin_;
     r.xmax = xMax_;
     std::string err;
@@ -265,6 +307,14 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
         double stepY = niceStep(yMax_ - yMin_, 8);
         const float fontSize = ImGui::GetFontSize();
 
+        // Trig plots live on multiples of pi: exact labels, not 1.5708.
+        PiStep pis{0, 1};
+        if (trigMode_)
+        {
+            pis = piStep(xMax_ - xMin_, 10);
+            stepX = 3.14159265358979323846 * pis.num / pis.den;
+        }
+
         for (double x = std::ceil(xMin_ / stepX) * stepX; x <= xMax_; x += stepX)
         {
             float sx = toScreenX(x);
@@ -272,8 +322,13 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
             dl->AddLine(ImVec2(sx, canvasPos.y), ImVec2(sx, canvasPos.y + h),
                         axis ? ImColor(1.0f, 1.0f, 1.0f, 0.35f) : ImColor(1.0f, 1.0f, 1.0f, 0.08f), axis ? 1.5f : 1.0f);
             if (!axis)
+            {
+                std::string label = trigMode_
+                    ? piLabel(std::llround(x / stepX), pis)
+                    : math::formatNumber(x);
                 dl->AddText(ImVec2(sx + 3.0f, canvasPos.y + h - fontSize - 2.0f),
-                            ImColor(1.0f, 1.0f, 1.0f, 0.45f), math::formatNumber(x).c_str());
+                            ImColor(1.0f, 1.0f, 1.0f, 0.45f), label.c_str());
+            }
         }
         for (double y = std::ceil(yMin_ / stepY) * stepY; y <= yMax_; y += stepY)
         {

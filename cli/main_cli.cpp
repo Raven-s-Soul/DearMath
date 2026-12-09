@@ -1000,6 +1000,9 @@ int main(int argc, char **argv)
                 plotRange.xmin = -10.0;
                 plotRange.xmax = 10.0;
             }
+            plotRange.trig = expr.find("sin") != std::string::npos ||
+                             expr.find("cos") != std::string::npos ||
+                             expr.find("tan") != std::string::npos;
             std::string werr;
             bool ok = plot::saveCurvePng(
                 plotPath,

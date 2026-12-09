@@ -52,6 +52,14 @@ private:
     bool compileNow();
     static double niceStep(double range, int targetLines);
 
+    // Pi-family x-axis steps (pi/12 .. 64pi) used when the plotted
+    // expression contains trig functions; ticks are then labeled as exact
+    // multiples of pi (pi/2, 3pi/4, -2pi...).
+    struct PiStep { int num; int den; };
+    static PiStep piStep(double range, int targetLines);
+    static std::string piLabel(long long n, PiStep s);
+    bool trigMode_ = false;
+
     std::string exprText_;
     math::Expression compiled_;
     std::string compileError_;

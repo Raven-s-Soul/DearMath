@@ -244,7 +244,10 @@ i m, f(m). Console-only command (agent uses EXEC
 ### Graph window
 - ✔ Break detection: asymptote signature (opposite outside edges / >3-panel
   jump) replaces the fixed 2-panel threshold; steep continuous runs stay joined.
-- ✘ Ticks with smart labels (pi/2, pi... on trig zoom).
+- ✔ Smart x-axis ticks for trig plots: when the expression contains
+  sin/cos/tan, GUI ticks use a pi family (pi/12..64pi) with exact labels
+  (pi/2, 3pi/4, -2pi via gcd-reduced fractions) and the PNG export gridlines
+  align to the same multiples. Non-trig plots keep decimal nice-steps.
 - ✔ Optional f'(x) overlay (View menu): central differences per column,
   dim green, same break logic as the main curve.
 - ✔ Export plot as PNG: `src/plotpng` renders headless (no GL readback) —

@@ -16,6 +16,7 @@ struct Range
 {
     double xmin = -10.0, xmax = 10.0;
     int width = 960, height = 640;
+    bool trig = false; // vertical grid at multiples of pi (sin/cos/tan plots)
 };
 
 // Fills an RGB8 row-major buffer (size width*height*3). Colors: dark panel,

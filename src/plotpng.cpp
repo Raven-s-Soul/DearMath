@@ -220,7 +220,21 @@ bool renderCurve(const std::vector<double> &ys, const Range &r,
     auto toPxY = [&](double y) { return (h - 1) - (y - lo) / (hi - lo) * (h - 1); };
 
     // Grid: vertical lines at nice x steps, horizontal at nice y steps.
+    // Trig range: use the pi family so gridlines land on exact multiples.
     double xstep = niceStep(r.xmax - r.xmin, 10);
+    if (r.trig)
+    {
+        static const double fam[] = {1.0 / 12, 1.0 / 6, 1.0 / 4, 1.0 / 3, 1.0 / 2, 1.0,
+                                     2.0, 4.0, 8.0, 16.0, 32.0, 64.0};
+        const double want = (r.xmax - r.xmin) / 10.0 / 3.14159265358979323846;
+        double best = fam[0], err = 1e30;
+        for (double m : fam)
+        {
+            double e = std::fabs(std::log(m / want));
+            if (e < err) { err = e; best = m; }
+        }
+        xstep = 3.14159265358979323846 * best;
+    }
     for (double gx = std::ceil(r.xmin / xstep) * xstep; gx <= r.xmax; gx += xstep)
     {
         bool axis = std::abs(gx) < xstep * 0.01;
