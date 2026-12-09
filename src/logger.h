@@ -20,6 +20,9 @@ struct LogMessage
     std::string expr;
     bool showTex = false;
     unsigned int tex = 0;
+    // Dark-ink render used by the minimal Notebook window (lazy, cached).
+    unsigned int ink = 0;
+    int inkW = 0, inkH = 0;
     int texW = 0, texH = 0;
 
     LogMessage(const std::string &msg, const ImVec4 &col)
@@ -45,6 +48,7 @@ public:
         // Hystory.push_back(message);
         logMessages.push_back(LogMessage(message, color));
         scrollToBottom = true;
+        scrollNote = true;
     }
 
     // Result line with a LaTeX/plot payload: draws [TeX] and [plot] buttons.
@@ -79,6 +83,7 @@ public:
 private:
     void freeTextures(); // glDeleteTextures for cached inline renders
     void typesetInto(LogMessage &m); // lazy LaTeX -> GL texture
+    void typesetInk(LogMessage &m); // lazy LaTeX -> dark-ink texture
 public:
     void clearLogs()
     {
@@ -93,6 +98,11 @@ public:
     void Copy_to_clipboard();
 
     bool scrollToBottom = false;
+
+    // Minimal "paper" view: black ink on white, no buttons. Notebook draws
+    // each rich line as its typeset formula; plain lines as plain text.
+    void drawNotebook(bool *p_open);
+    bool scrollNote = false;
 
     // void HystoryClear()
     // {

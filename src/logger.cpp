@@ -19,11 +19,18 @@
 void Logger::freeTextures()
 {
     for (auto &m : logMessages)
+    {
         if (m.tex)
         {
             glDeleteTextures(1, &m.tex);
             m.tex = 0;
         }
+        if (m.ink)
+        {
+            glDeleteTextures(1, &m.ink);
+            m.ink = 0;
+        }
+    }
 }
 
 void Logger::draw(bool *p_open)
@@ -87,23 +94,77 @@ void Logger::draw(bool *p_open)
 
 // Render the line's LaTeX (single pipeline: engine -> LaTeX -> texmath
 // software raster) into a cached GL texture.
-void Logger::typesetInto(LogMessage &log)
+static bool uploadTex(const std::string &latex, float size, unsigned inkColor,
+                      unsigned &tex, int &w, int &h)
 {
     if (!texmath::init("fonts"))
-        return;
-    texmath::Image im = texmath::render(log.latex, 24.0f, 0xFFE8D4A0u);
+        return false;
+    texmath::Image im = texmath::render(latex, size, inkColor);
     if (im.rgba.empty())
-        return;
-    glGenTextures(1, &log.tex);
-    glBindTexture(GL_TEXTURE_2D, log.tex);
+        return false;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, im.width, im.height, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, im.rgba.data());
-    log.texW = im.width;
-    log.texH = im.height;
+    w = im.width;
+    h = im.height;
+    return true;
+}
+
+void Logger::typesetInto(LogMessage &log)
+{
+    uploadTex(log.latex, 24.0f, 0xFFE8D4A0u, log.tex, log.texW, log.texH);
+}
+
+// Notebook palette: near-black ink for the white "paper" window.
+void Logger::typesetInk(LogMessage &log)
+{
+    uploadTex(log.latex, 30.0f, 0xFF1A1A1Eu, log.ink, log.inkW, log.inkH);
+}
+
+// Minimal paper view: one line per log entry, formulas typeset by default,
+// no buttons and no colors. The readable counterpart of the rich log.
+void Logger::drawNotebook(bool *p_open)
+{
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.97f, 0.97f, 0.95f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.10f, 0.10f, 0.12f, 1.0f));
+    ImGui::SetNextWindowSize(ImVec2(640, 640), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Notebook", p_open))
+    {
+        ImGui::BeginChild("NoteChild", ImVec2(0, 0));
+        for (auto &log : logMessages)
+        {
+            if (!log.latex.empty())
+            {
+                if (!log.ink)
+                    typesetInk(log);
+                if (log.ink)
+                {
+                    const float maxW = 600.0f;
+                    float sc = log.inkW > maxW ? maxW / (float)log.inkW : 1.0f;
+                    ImGui::Image((ImTextureID)(intptr_t)log.ink,
+                                 ImVec2(log.inkW * sc, log.inkH * sc));
+                    ImGui::Spacing();
+                    continue;
+                }
+            }
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 610.0f);
+            ImGui::TextWrapped("%s", log.message.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        if (scrollNote)
+        {
+            ImGui::SetScrollHereY(1.0f);
+            scrollNote = false;
+        }
+        ImGui::EndChild();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
 }
 
 void Logger::LogToFile()

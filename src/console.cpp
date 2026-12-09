@@ -287,6 +287,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
         logger.log(out + ":solvesteps <f> a b   bisection, one line per iteration \n", colInfo);
         logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
+        logger.log(out + ":note            toggle the minimal Notebook view (black ink on white) \n", colInfo);
 
         logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
         logger.log(out + ":daemon <port>|off|shutdown   share variables with a DearMathDaemon \n", colInfo);
@@ -614,6 +615,15 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
                                st[i].from + " -> " + st[i].to + " \n";
             logger.logMath(line, tex, std::string(), colResult);
         }
+        return;
+    }
+
+    if (cmd == ":note")
+    {
+        notebookOn_ = !notebookOn_;
+        out += notebookOn_ ? "Notebook opened (minimal black-on-white view) \n"
+                           : "Notebook closed \n";
+        logger.log(out, colInfo);
         return;
     }
 
@@ -1007,7 +1017,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     if (!word.empty() && word[0] == ':')
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
-                                ":int", ":load", ":ode", ":ode2", ":plot", ":range", ":save",
+                                ":int", ":load", ":note", ":ode", ":ode2", ":plot", ":range", ":save",
                                 ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
@@ -1165,6 +1175,11 @@ void Console::draw(bool &isLoggerOn, Graph &graph, bool &showGraph, VarStore &va
     if (log && isLoggerOn)
     {
         logger.draw(&log);
+    }
+
+    if (notebookOn_)
+    {
+        logger.drawNotebook(&notebookOn_);
     }
 
     // A [plot] button on a log line: the console owns the Graph, so it acts.

@@ -938,6 +938,7 @@ std::unique_ptr<Node> diffNodeRaw(const Node *n, std::string &err);
 // threaded use only (GUI console / CLI). Children are recorded first
 // (post-order), i.e. leaf rules apply before composite ones.
 std::vector<DiffStep> *g_diffTrace = nullptr;
+int g_diffDepth = 0; // nesting level inside diffNode recursion
 
 std::string diffRuleLabel(const Node &n)
 {
@@ -961,8 +962,15 @@ std::string diffRuleLabel(const Node &n)
 
 std::unique_ptr<Node> diffNode(const Node *n, std::string &err)
 {
+    // Trivial rewrites (differentiating a bare x or a literal) are internal
+    // machinery of the named rules (power/chain/product): show them only when
+    // they ARE the whole expression, otherwise the trace is noisy.
+    bool trivial = n && (n->kind == Node::Num || n->kind == Node::Var ||
+                         n->kind == Node::VarY || n->kind == Node::VarV);
+    ++g_diffDepth;
     auto r = diffNodeRaw(n, err);
-    if (g_diffTrace && r && n)
+    --g_diffDepth;
+    if (g_diffTrace && r && n && !(trivial && g_diffDepth > 0))
         g_diffTrace->push_back({diffRuleLabel(*n), latexNode(*n), latexNode(*r)});
     return r;
 }

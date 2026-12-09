@@ -151,3 +151,4 @@ msvc_build.log
 cfg_msvc.log
 *.log
 
+gm_*.txt

@@ -813,15 +813,15 @@ int main()
         bool ok = e.compileSymbolic("x^3 + sin(x)", err);
         std::vector<math::DiffStep> st;
         ok = ok && e.differentiateSteps(st, err);
-        bool hasPower = false, hasSum = false, hasChain = false, hasDx = false;
+        bool hasPower = false, hasSum = false, hasChain = false;
         for (const auto &s : st)
         {
             if (s.rule == "power rule") hasPower = true;
             if (s.rule == "sum rule") hasSum = true;
             if (s.rule == "sin rule (chain)") hasChain = true;
-            if (s.rule == "d/dx x = 1") hasDx = true;
         }
-        if (!ok || !hasPower || !hasSum || !hasChain || !hasDx || st.empty() ||
+        // Exactly three named steps: internal d/dx x and d/dx const hidden.
+        if (!ok || !hasPower || !hasSum || !hasChain || st.size() != 3 ||
             st.back().to.find("3") == std::string::npos)
         {
             std::printf("FAIL  differentiateSteps: ok=%d n=%zu\n", int(ok), st.size());
