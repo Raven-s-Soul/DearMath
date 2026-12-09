@@ -246,6 +246,9 @@ i m, f(m). Console-only command (agent uses EXEC
 ### Graph window
 - ✔ Break detection: asymptote signature (opposite outside edges / >3-panel
   jump) replaces the fixed 2-panel threshold; steep continuous runs stay joined.
+CLI gained headless analysis: --solve a b / --int a b / --deriv x0 with
+--json kinds root/integral/derivative (agent can compute roots, areas and
+slopes without any GUI). ctest cli_analysis covers it.
 Analysis results are rich log lines now: :solve, :int and numeric :diff carry
 a LaTeX payload ([TeX] shows \int_a^b f dx = v, rac{d}{dx}[f]_{x=x0} = v, root
 form; Notebook inks them automatically) plus [plot] to draw the integrand/f.
