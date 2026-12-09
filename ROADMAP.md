@@ -45,6 +45,13 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 - ✔ ODE systems beyond second order: ':sys f1 ; f2 ; ... x0 x1 h y01 ...'
   (RK4 on the state vector, first component drawn as the orange series).
   integrals (∫f as a plottable expression).
+:note SHIPPED: minimal "paper" Notebook window - white background, black text,
+every math line auto-typeset as a dark-ink MicroTeX image (lazy, cached), no
+buttons, no colors; toggled by :note or closed with its X. Agent-friendly too
+(injectable via EXEC). Trace clarity: :diffsteps now records one step per
+NAMED rule; trivial internal d/dx x and d/dx const substeps (power/chain
+machinery) are hidden unless they are the whole expression.
+
 - ✘ Adaptive step size (RK45) and stiffness handling for :ode.
 
 ### AI-friendly interface (human + agent dual purpose)
