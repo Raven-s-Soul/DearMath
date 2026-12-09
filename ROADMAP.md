@@ -246,6 +246,10 @@ i m, f(m). Console-only command (agent uses EXEC
 ### Graph window
 - ✔ Break detection: asymptote signature (opposite outside edges / >3-panel
   jump) replaces the fixed 2-panel threshold; steep continuous runs stay joined.
+Analysis results are rich log lines now: :solve, :int and numeric :diff carry
+a LaTeX payload ([TeX] shows \int_a^b f dx = v, rac{d}{dx}[f]_{x=x0} = v, root
+form; Notebook inks them automatically) plus [plot] to draw the integrand/f.
+
 - ✔ Smart x-axis ticks for trig plots: when the expression contains
   sin/cos/tan, GUI ticks use a pi family (pi/12..64pi) with exact labels
   (pi/2, 3pi/4, -2pi via gcd-reduced fractions) and the PNG export gridlines

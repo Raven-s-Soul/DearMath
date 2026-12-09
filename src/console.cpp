@@ -840,7 +840,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             {
                 vars.set("ans", r.value, true);
                 out += "root x = " + math::formatNumber(r.value) + "   (stored in ans) \n";
-                logger.log(out, colResult);
+                logger.logMath(out, "f(x) = 0 \ni x = " + math::formatNumber(r.value),
+                               expr, colResult);
             }
             else
             {
@@ -858,7 +859,11 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             {
                 vars.set("ans", r.value, true);
                 out += "integral = " + math::formatNumber(r.value) + "   (stored in ans) \n";
-                logger.log(out, colResult);
+                logger.logMath(out,
+                               "\int_{" + math::formatNumber(p[0]) + "}^{" +
+                                   math::formatNumber(p[1]) + "} " + e.toLatex() +
+                                   "\,dx = " + math::formatNumber(r.value),
+                               expr, colResult);
             }
             else
             {
@@ -877,7 +882,11 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
                 vars.set("ans", r.value, true);
                 out += "f'(" + math::formatNumber(p[0]) + ") = " + math::formatNumber(r.value) +
                        "   (stored in ans) \n";
-                logger.log(out, colResult);
+                logger.logMath(out,
+                               "\frac{d}{dx}\left[" + e.toLatex() +
+                                   "\right]_{x=" + math::formatNumber(p[0]) +
+                                   "} = " + math::formatNumber(r.value),
+                               expr, colResult);
             }
             else
             {
