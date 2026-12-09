@@ -518,7 +518,14 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         }
         showGraph = true;
         out += "Plotting y = " + expr + " \n";
-        logger.log(out, colInfo);
+        std::string tex;
+        {
+            math::Expression pe;
+            std::string perr;
+            if (pe.compile(expr, true, &vars.values(), perr))
+                tex = "y = " + pe.toLatex();
+        }
+        logger.logMath(out, tex, std::string(), colInfo);
         return;
     }
 
@@ -909,7 +916,12 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         vars.set("ans", o.points.back().second, true);
         out += "y(" + math::formatNumber(p[2]) + ") = " +
                math::formatNumber(o.points.back().second) + "   (stored in ans) \n";
-        logger.log(out, colResult);
+        logger.logMath(out,
+                       "y' = " + e.toLatex() + "\ni y(" + math::formatNumber(p[0]) +
+                           ") = " + math::formatNumber(p[1]) + ",\quad y(" +
+                           math::formatNumber(p[2]) + ") = " +
+                           math::formatNumber(o.points.back().second),
+                       std::string(), colResult);
 
         // Frame the graph on the trajectory and draw it as an overlay.
         double ylo = o.points.front().second, yhi = ylo;
