@@ -6,6 +6,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 ### Features:
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
+    - `:hold on` + `:plot cos(x)` — stack extra curves (own colour + legend) instead of replacing;
+      `:hold off` restores replace behaviour, Graph menu clears the stack
     - `:range -5 5 -10 10` — set the graph view (xMin xMax yMin yMax)
     - `:help` / `:clear` — help text / clear the log
     - Up/Down arrows browse command history

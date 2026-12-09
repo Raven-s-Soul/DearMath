@@ -228,7 +228,10 @@ i m, f(m). Console-only command (agent uses EXEC
 - ✔ CI/ctest headless render test (formula -> PNG via plotpng, no display).
 
 ### Multiple graphs
-- ✘ Several graphs open at once, each with its own expression, view range and color.
+- ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`
+  stack coloured series (fixed palette, legend entries) instead of replacing the
+  graph; Graph menu -> "Clear stacked curves". Separate windows/tabs still open.
+- ✘ Several graph WINDOWS open at once, each with its own expression and view range.
 - ✘ Open a new graph from anywhere:
   - click an expression line in the Logs/Console,
   - `:plot` again to add, `:plot <name> <expr>` to target a named graph,
@@ -241,7 +244,7 @@ i m, f(m). Console-only command (agent uses EXEC
 - ✔ History search: type a prefix, then Up/Down jump to the previous/next
   history entry starting with it (MATLAB-style); empty input keeps plain
   Up/Down browsing.
-- `:vars` and `:forget <name>` exist. ✘ `:save` / `:load` session.
+- `:vars`, `:forget <name>`, `:save` / `:load` session ✔.
 - ✔ Matrix literals gained ';' row separators anywhere they are accepted:
   `[1,2;3,4]` (matrix), `[5;6]` (column vector), `[[1,2];[3,4]]` — inline in any
   expression (`det([1,2;3,4])`, `m*[5;6]`), not just on assignment.

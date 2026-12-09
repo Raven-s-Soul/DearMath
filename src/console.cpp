@@ -278,6 +278,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":vars            list all variables \n", colInfo);
         logger.log(out + ":forget <name>   delete a variable ('all' to clear) \n", colInfo);
         logger.log(out + ":plot <expr>     plot y = <expr> with variable x \n", colInfo);
+        logger.log(out + ":hold on|off      stack :plot/:ode curves instead of replacing \n", colInfo);
         logger.log(out + ":solve <f> a b   root of f(x)=0 in [a,b] \n", colInfo);
         logger.log(out + ":int <f> a b     definite integral of f \n", colInfo);
         logger.log(out + ":diff <f> x0     derivative of f at x0 \n", colInfo);
@@ -502,6 +503,23 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         return;
     }
 
+    if (cmd == ":hold")
+    {
+        std::string arg = trim(input.substr(cmd.size()));
+        if (arg == "on")
+            hold_ = true;
+        else if (arg == "off")
+            hold_ = false;
+        else
+            hold_ = !hold_;
+        out += std::string("hold ") + (hold_ ? "ON" : "off") + " - ";
+        out += hold_ ? ":plot/:ode now STACK curves in the Graph window"
+                     : ":plot/:ode replace the graph again";
+        out += " \n";
+        logger.log(out, colInfo);
+        return;
+    }
+
     if (cmd == ":plot")
     {
         std::string expr = trim(input.substr(cmd.size()));
@@ -511,14 +529,38 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
             logger.log(out, colError);
             return;
         }
-        std::string error;
-        if (!graph.setExpression(expr, error))
+        if (hold_)
         {
-            out += error + " \n";
-            logger.log(out, colError);
+            // Hold mode: sample f over the current view and stack it as a
+            // coloured series instead of replacing the live curve.
+            std::string serr;
+            if (!graph.addFunctionSeries(expr, serr))
+            {
+                out += serr + " \n";
+                logger.log(out, colError);
+                return;
+            }
+            showGraph = true;
+            out += "stacked y = " + expr + "  (" +
+                   std::to_string(graph.seriesCount()) + " curves on graph) \n";
+            std::string stex;
+            {
+                math::Expression pe;
+                std::string perr;
+                if (pe.compile(expr, true, &vars.values(), perr))
+                    stex = "y = " + pe.toLatex();
+            }
+            logger.logMath(out, stex, std::string(), colInfo);
             return;
         }
-        showGraph = true;
+        std::string error;
+        if (!graph.setExpression(expr, error))
+        {
+            out += error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        showGraph = true;
         out += "Plotting y = " + expr + " \n";
         std::string tex;
         {
@@ -942,11 +984,15 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         double pad = (yhi - ylo) * 0.1 + 1e-9;
         double xlo = std::min(p[0], p[2]), xhi = std::max(p[0], p[2]);
         double xpad = (xhi - xlo) * 0.05 + 1e-9;
-        graph.setSeries(o.points);
-        graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
+        if (hold_)
+            graph.addPointSeries(o.points, "ode y' = " + expr);
+        else
+            graph.setSeries(o.points);
+        if (!hold_)
+            graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
         showGraph = true;
         logger.log(out + "plotted " + std::to_string(o.points.size()) +
-                       " solution points (orange) \n",
+                       " solution points" + (hold_ ? " (stacked)" : " (orange)") + " \n",
                    colInfo);
         return;
     }
@@ -998,11 +1044,15 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         double pad = (yhi - ylo) * 0.1 + 1e-9;
         double xlo = std::min(p[0], p[3]), xhi = std::max(p[0], p[3]);
         double xpad = (xhi - xlo) * 0.05 + 1e-9;
-        graph.setSeries(o.points);
-        graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
+        if (hold_)
+            graph.addPointSeries(o.points, "ode y' = " + expr);
+        else
+            graph.setSeries(o.points);
+        if (!hold_)
+            graph.setRange(xlo - xpad, xhi + xpad, ylo - pad, yhi + pad);
         showGraph = true;
         logger.log(out + "plotted " + std::to_string(o.points.size()) +
-                       " solution points (orange) \n",
+                       " solution points" + (hold_ ? " (stacked)" : " (orange)") + " \n",
                    colInfo);
         return;
     }
@@ -1049,7 +1099,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     if (!word.empty() && word[0] == ':')
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
-                                ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
+                                ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
                                 ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }

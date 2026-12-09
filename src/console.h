@@ -60,6 +60,7 @@ private:
     VarStore *curVars = nullptr;
     // Minimal paper view window (toggled by :note, closed by its X button).
     bool notebookOn_ = false;
+    bool hold_ = false; // :hold on -> :plot/:ode stack curves instead of replacing
     std::vector<std::string> candidatesFor(const std::string &word) const;
 
     void commandEnter(Graph &graph, bool &showGraph, VarStore &vars);

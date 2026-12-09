@@ -4,6 +4,7 @@
 #include <fstream>
 
 #include <algorithm>
+#include <cstdio>
 #include <limits>
 #include <numeric>
 #include <cmath>
@@ -26,13 +27,60 @@ bool Graph::setExpression(const std::string &expr, std::string &error)
     exprText_ = expr;
     trigMode_ = expr.find("sin") != std::string::npos || expr.find("cos") != std::string::npos ||
                 expr.find("tan") != std::string::npos;
-    series_.clear(); // a fresh function drops the old :ode overlay
+    extra_.clear(); // a fresh function drops overlays and :hold curves
     inputDirty_ = true;
     if (!compileNow())
     {
         error = compileError_;
         return false;
     }
+    return true;
+}
+
+ImVec4 Graph::paletteColor(size_t i)
+{
+    // Fixed cycle, chosen to stay readable on the dark canvas.
+    static const ImVec4 pal[] = {
+        ImVec4(0.35f, 0.85f, 1.00f, 1.00f), // cyan
+        ImVec4(1.00f, 0.50f, 0.85f, 1.00f), // pink
+        ImVec4(1.00f, 0.85f, 0.30f, 1.00f), // yellow
+        ImVec4(0.45f, 1.00f, 0.55f, 1.00f), // green
+        ImVec4(0.75f, 0.55f, 1.00f, 1.00f), // violet
+        ImVec4(1.00f, 0.60f, 0.20f, 1.00f), // orange
+    };
+    return pal[i % (sizeof(pal) / sizeof(pal[0]))];
+}
+
+void Graph::addPointSeries(const std::vector<std::pair<double, double>> &points,
+                           const std::string &label)
+{
+    Series s;
+    s.pts = points;
+    s.color = paletteColor(extra_.size());
+    s.label = label;
+    extra_.push_back(std::move(s));
+}
+
+bool Graph::addFunctionSeries(const std::string &expr, std::string &error)
+{
+    math::Expression e;
+    if (!e.compile(expr, true, vars_ ? &vars_->values() : nullptr, error))
+        return false;
+    // Sample one point per half pixel column of the current view; NaN
+    // values become line breaks, mirroring how the live curve is drawn.
+    const int count = 600;
+    Series s;
+    s.color = paletteColor(extra_.size());
+    s.label = "y = " + expr;
+    s.pts.reserve(count);
+    for (int i = 0; i < count; ++i)
+    {
+        double x = xMin_ + (xMax_ - xMin_) * (double(i) + 0.5) / count;
+        bool ok = false;
+        double y = e.evaluate(x, ok);
+        s.pts.emplace_back(x, ok && std::isfinite(y) ? y : std::nan(""));
+    }
+    extra_.push_back(std::move(s));
     return true;
 }
 
@@ -158,6 +206,13 @@ void Graph::drawMenu()
         {
             ImGui::Checkbox("Auto-fit Y", &autoFitY_);
             ImGui::Checkbox("Show f'(x)", &showDeriv_);
+            if (seriesCount() > 0)
+            {
+                char lbl[64];
+                std::snprintf(lbl, sizeof(lbl), "Clear stacked curves (%zu)", seriesCount());
+                if (ImGui::MenuItem(lbl))
+                    clearSeries();
+            }
             if (ImGui::MenuItem("Reset view"))
                 resetView();
             ImGui::EndMenu();
@@ -419,22 +474,23 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
             legendRow(ImVec4(0.20f, 0.70f, 1.00f, 1.0f), "y = f(x)");
             if (showDeriv_)
                 legendRow(ImVec4(0.45f, 0.85f, 0.45f, 0.8f), "f'(x)");
-            if (!series_.empty())
-                legendRow(ImVec4(1.00f, 0.60f, 0.20f, 1.0f), ":ode series");
+            for (const auto &s : extra_)
+                legendRow(s.color, s.label.empty() ? "series" : s.label.c_str());
         }
 
-        // Overlay: computed point series (:ode solutions), orange.
-        if (!series_.empty())
+        // Extra polylines: the :ode overlay and :hold on stacked curves,
+        // each stroked in its own colour; non-finite points break the line.
+        for (const auto &s : extra_)
         {
-            const ImColor seriesCol(1.00f, 0.60f, 0.20f, 1.00f);
+            const ImColor col(s.color.x, s.color.y, s.color.z, s.color.w);
             bool drawing = false;
-            for (const auto &pt : series_)
+            for (const auto &pt : s.pts)
             {
                 if (!std::isfinite(pt.first) || !std::isfinite(pt.second))
                 {
                     if (drawing)
                     {
-                        dl->PathStroke(seriesCol, ImDrawFlags_None, 2.0f);
+                        dl->PathStroke(col, ImDrawFlags_None, 2.0f);
                         drawing = false;
                     }
                     continue;
@@ -443,7 +499,7 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
                 drawing = true;
             }
             if (drawing)
-                dl->PathStroke(seriesCol, ImDrawFlags_None, 2.0f);
+                dl->PathStroke(col, ImDrawFlags_None, 2.0f);
         }
 
         dl->PopClipRect();
