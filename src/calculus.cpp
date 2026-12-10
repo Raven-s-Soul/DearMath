@@ -442,4 +442,153 @@ SysResult solveOdeSystem(const std::vector<std::function<double(double, const st
     return r;
 }
 
+OdeResult solveOdeBDF(const std::function<double(double, double)> &f,
+                      double x0, double y0, double x1, double tol)
+{
+    OdeResult r;
+    if (!(x1 > x0) || !(tol > 0.0))
+    {
+        r.error = "solveOdeBDF: need x1 > x0";
+        return r;
+    }
+    auto newton = [&](double xn, double yn, double h, double &yout) -> bool
+    {
+        // backward Euler: g(y) = y - yn - h f(xn + h, y) = 0
+        double y = yn + h * f(xn, yn); // predictor
+        for (int it = 0; it < 50; ++it)
+        {
+            const double g = y - yn - h * f(xn + h, y);
+            const double e = 1e-7 * (1.0 + std::fabs(y));
+            const double dfy =
+                (f(xn + h, y + e) - f(xn + h, y - e)) / (2.0 * e);
+            const double gp = 1.0 - h * dfy;
+            if (std::fabs(gp) < 1e-14)
+                break;
+            double dy = -g / gp;
+            if (std::fabs(dy) > 1e3 * (1.0 + std::fabs(y)))
+                dy = (dy > 0 ? 1e3 : -1e3) * (1.0 + std::fabs(y)); // damp
+            y += dy;
+            if (std::fabs(dy) < 1e-12 * (1.0 + std::fabs(y)))
+            {
+                yout = y;
+                return true;
+            }
+        }
+        yout = y;
+        return std::isfinite(y) &&
+               std::fabs(y - yn - h * f(xn + h, y)) <
+                   1e-8 * (1.0 + std::fabs(y));
+    };
+    auto newton2 = [&](double xn, double yn, double ynn, double hp,
+                       double hs, double &yout) -> bool
+    {
+        // Variable-step BDF2: nodes s, s-hs, s-hs-hp (s = xn + hs).
+        // With k = hp / hs:
+        //   (k+2)/(1+k) y_{n+1} - (1+k)/k y_n + 1/(k(1+k)) y_{n-1}
+        //        = hs * f(s, y_{n+1})
+        const double k = hp / hs;
+        if (!(k > 0.0))
+            return false;
+        const double A = (k + 2.0) / (1.0 + k);
+        const double B = -(1.0 + k) / k;
+        const double C = 1.0 / (k * (1.0 + k));
+        double y = yn + hs * f(xn, yn); // predictor
+        for (int it = 0; it < 50; ++it)
+        {
+            const double g = A * y + B * yn + C * ynn - hs * f(xn + hs, y);
+            const double e = 1e-7 * (1.0 + std::fabs(y));
+            const double dfy =
+                (f(xn + hs, y + e) - f(xn + hs, y - e)) / (2.0 * e);
+            const double gp = A - hs * dfy;
+            if (std::fabs(gp) < 1e-14)
+                break;
+            double dy = -g / gp;
+            if (std::fabs(dy) > 1e3 * (1.0 + std::fabs(y)))
+                dy = (dy > 0 ? 1e3 : -1e3) * (1.0 + std::fabs(y)); // damp
+            y += dy;
+            if (std::fabs(dy) < 1e-12 * (1.0 + std::fabs(y)))
+            {
+                yout = y;
+                return true;
+            }
+        }
+        yout = y;
+        return std::isfinite(y) &&
+               std::fabs(A * y + B * yn + C * ynn - hs * f(xn + hs, y)) <
+                   1e-8 * (1.0 + std::fabs(y));
+    };
+    double x = x0, y = y0;
+    double h = (x1 - x0) / 50.0;
+    if (h <= 0.0)
+        h = 1e-6;
+    double hprev = 0.0;
+    double yprev = y0;
+    r.points.push_back({x, y});
+    int steps = 0;
+    while (x < x1 - 1e-12 && steps < 100000)
+    {
+        ++steps;
+        double hs = h; // the step we will actually take
+        if (x + hs > x1)
+            hs = x1 - x;
+        double y1 = 0.0;
+        if (!newton(x, y, hs, y1) || !std::isfinite(y1))
+        {
+            h *= 0.25;
+            if (h < (x1 - x0) * 1e-12)
+            {
+                r.error = "BDF stalled (stiff? singular?)";
+                r.points.push_back({x, y});
+                r.value = y;
+                return r;
+            }
+            continue;
+        }
+        // BDF2 is the accepted solution; BDF1 only provides the error
+        // estimate (|y2 - y1| ~ local error of the lower order). If they
+        // disagree the step is REJECTED (never fall back to order 1),
+        // which is what keeps the global error near tol.
+        bool attempted2 = false;
+        if (hprev > 0.0)
+        {
+            double y2 = 0.0;
+            attempted2 = newton2(x, y, yprev, hprev, hs, y2) && std::isfinite(y2);
+            if (attempted2)
+            {
+                const double err = std::fabs(y2 - y1);
+                if (err > tol * (1.0 + std::fabs(y2)))
+                {
+                    if (hs < (x1 - x0) * 1e-12)
+                    {
+                        r.error = "BDF stalled (tolerance too tight?)";
+                        r.points.push_back({x, y});
+                        r.value = y;
+                        return r;
+                    }
+                    h = hs * 0.5;
+                    continue; // reject: retry from the same state
+                }
+                yprev = y;
+                y = y2;
+                x += hs;
+                hprev = hs;
+                r.points.push_back({x, y});
+                const double sc = std::min(
+                    2.0, std::max(1.0, 0.9 * std::cbrt(tol / (err + 1e-30))));
+                h = hs * sc;
+                continue;
+            }
+        }
+        // no usable BDF2 (first step or Newton failure): take BDF1
+        yprev = y;
+        y = y1;
+        x += hs;
+        hprev = hs;
+        r.points.push_back({x, y});
+        h = hs * (attempted2 ? 0.5 : 2.0);
+    }    r.ok = true;
+    r.value = y;
+    return r;
+}
+
 } // namespace calc

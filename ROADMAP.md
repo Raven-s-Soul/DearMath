@@ -55,7 +55,10 @@ machinery) are hidden unless they are the whole expression.
 - ✔ Adaptive step size: `:ode45 <f> x0 y0 x1` (Dormand-Prince, MATLAB ode45 tableau)
   and headless `DearMathCLI --ode x0 y0 x1 "<f>"` (JSON kind "ode" + step count).
   Tighter tolerances and stiff systems still open.
-- ✘ Stiff solvers (implicit BDF/Radau) for :ode.
+- ✔ Stiff solver :bdf / CLI --bdf (implicit BDF1/BDF2 + Newton, numerical
+  Jacobian, A-stable; step control compares BDF1 vs BDF2 and REJECTS the
+  step when they disagree, so the global error tracks tol; verified against
+  RK45 on y'=-100(y-cos x): |diff| ~ 3e-8. Radau IIA still open.)
 
 ### AI-friendly interface (human + agent dual purpose)
 - ✔ DearMathCLI one-shot and script modes: an agent drives the same engine
@@ -292,7 +295,7 @@ form; Notebook inks them automatically) plus [plot] to draw the integrand/f.
 - ✘ Split expression engine into its own static lib target shared by app + tests
   (currently both compile the .cpp directly).
 - ✘ CI artifact upload of built binaries per OS.
-- ✘ Optional: imgui.ini under version control? No — keep out (user layout).
+- ✔ imgui.ini kept OUT of version control (in .gitignore, untracked; verified).
 
 ## Known small issues
 - Layout auto-saves while running (imgui.ini); only events-free sessions skip saves.

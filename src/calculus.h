@@ -62,6 +62,15 @@ OdeResult solveOde(const std::function<double(double, double)> &f,
 OdeResult solveOdeRK45(const std::function<double(double, double)> &f,
                        double x0, double y0, double x1, double tol = 1e-6);
 
+// Stiff IVP y' = f(x, y): variable-order BDF1/BDF2 with Newton iteration
+// (numerical Jacobian). Takes a BDF1 step and a BDF2 step from the same
+// state: when they agree within tol the BDF2 step is accepted (and the
+// order is raised), otherwise the BDF1 result is kept and the step is
+// cut. Much larger stable steps than RK45 on stiff problems.
+OdeResult solveOdeBDF(const std::function<double(double, double)> &f,
+                      double x0, double y0, double x1, double tol = 1e-6);
+
+
 // Second-order IVP y'' = f(x, y, y') as the first-order pair y' = v,
 // v' = f(x, y, v), same fixed-step RK4. points are (x, y(x)); finalV
 // holds y'(x1) and value holds y(x1).

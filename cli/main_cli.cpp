@@ -615,6 +615,8 @@ int main(int argc, char **argv)
     bool stepsMode = false;   // --steps: print the evaluation trace
     bool solveStepsMode = false; // --solvesteps: exact polynomial algebra
     bool factorMode = false;       // --factor: polynomial factorization
+    bool bdfMode = false;          // --bdf x0 y0 x1: stiff BDF solver
+    double bdfArg[3] = {0, 0, 0};
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
     int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
     double analysisArg[3] = {0.0, 0.0, 0.0};
@@ -667,6 +669,15 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--factor") == 0)
         {
             factorMode = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--bdf") == 0 && i + 3 < argc)
+        {
+            // Stiff IVP: --bdf x0 y0 x1 "<f(x,y)>"
+            bdfMode = true;
+            bdfArg[0] = std::atof(argv[++i]);
+            bdfArg[1] = std::atof(argv[++i]);
+            bdfArg[2] = std::atof(argv[++i]);
             continue;
         }
         if (std::strcmp(argv[i], "--solve") == 0 && i + 2 < argc)
@@ -790,7 +801,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -1012,6 +1023,44 @@ int main(int argc, char **argv)
                     std::fprintf(stderr, "%s\n", r.error.c_str());
             }
             return r.ok ? 0 : 1;
+        }
+
+        if (bdfMode)
+        {
+            math::Expression be;
+            std::string berr;
+            if (!be.compile(expr, true, nullptr, berr))
+            {
+                const std::string msg = "compile: " + berr;
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(msg).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", msg.c_str());
+                return 1;
+            }
+            auto f = [&](double x, double y)
+            {
+                bool ok = true;
+                return be.evaluate(x, y, ok);
+            };
+            const calc::OdeResult o = calc::solveOdeBDF(f, bdfArg[0], bdfArg[1], bdfArg[2]);
+            if (!o.ok)
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(o.error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", o.error.c_str());
+                return 1;
+            }
+            if (g_json)
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"bdf\",\"x\":%g,\"y\":%.12g,\"steps\":%zu}\n",
+                            jsonEscape(expr).c_str(), bdfArg[2], o.value, o.points.size());
+            else
+                std::printf("y(%g) = %.12g  (%zu steps, BDF1/2)\n", bdfArg[2], o.value,
+                            o.points.size());
+            return 0;
         }
 
         if (factorMode)

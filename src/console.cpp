@@ -287,6 +287,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
         logger.log(out + ":ode2 <f> x0 y0 v0 x1 h   solve y''=f(x,y,y') (RK4) \n", colInfo);
         logger.log(out + ":ode45 <f> x0 y0 x1   adaptive RK45 (like MATLAB ode45), auto steps \n", colInfo);
+        logger.log(out + ":bdf <f> x0 y0 x1   stiff solver: BDF1/BDF2 + Newton, A-stable \n", colInfo);
         logger.log(out + ":sys f1 ; f2 x0 x1 h y01 y02   first-order system (RK4) \n", colInfo);
         logger.log(out + ":steps <f>       evaluation trace, one line per rule \n", colInfo);
         logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
@@ -917,11 +918,12 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
     }
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
-        cmd == ":ode45")
+        cmd == ":ode45" || cmd == ":bdf")
     {
         size_t need = (cmd == ":diff")   ? 1
                       : (cmd == ":ode")  ? 4
                       : (cmd == ":ode45") ? 3
+                      : (cmd == ":bdf")   ? 3
                                           : 2;
         std::string expr;
         std::vector<double> p;
@@ -933,6 +935,8 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
                 out += "Usage: :int <expr(x)> <a> <b>   (definite integral) \n";
             else if (cmd == ":ode45")
                 out += "Usage: :ode45 <expr(x,y)> <x0> <y0> <x1>   (adaptive RK45) \n";
+            else if (cmd == ":bdf")
+                out += "Usage: :bdf <expr(x,y)> <x0> <y0> <x1>   (stiff BDF1/BDF2, Newton) \n";
             else if (cmd == ":diff")
             {
                 // :diff without a trailing x0 is symbolic:
@@ -1049,9 +1053,12 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
 
         // :ode expr x0 y0 x1 h  |  :ode45 expr x0 y0 x1 (adaptive RK45)
         auto odeF = [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); };
-        calc::OdeResult o = (cmd == ":ode45")
-                                ? calc::solveOdeRK45(odeF, p[0], p[1], p[2])
-                                : calc::solveOde(odeF, p[0], p[1], p[2], p[3]);
+        calc::OdeResult o =
+            (cmd == ":ode45")
+                ? calc::solveOdeRK45(odeF, p[0], p[1], p[2])
+                : (cmd == ":bdf")
+                ? calc::solveOdeBDF(odeF, p[0], p[1], p[2])
+                : calc::solveOde(odeF, p[0], p[1], p[2], p[3]);
         if (!o.ok)
         {
             out += o.error + " \n";
@@ -1193,7 +1200,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     if (!word.empty() && word[0] == ':')
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
-                                ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
+                                ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
                                 ":factor", ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
