@@ -323,7 +323,9 @@ SolveResult solve(const std::vector<double> &cin, int degree, double lo,
     int deg = degree;
     std::set<double> found;
 
-    if (ints)
+    // Quadratics go straight to the standard formula (-b +/- sqrt(D))/2A,
+    // the way people actually solve them; Ruffini is only shown for deg >= 3.
+    if (ints && deg >= 3)
     {
         std::vector<long long> ps, qs;
         const long long a0 = llabs(ic[0]) ? llabs(ic[0]) : 1;
@@ -398,7 +400,7 @@ SolveResult solve(const std::vector<double> &cin, int degree, double lo,
             --deg;
         }
     }
-    else
+    else if (deg >= 3)
     {
         R.steps.push_back({"coefficients are not rational: no Ruffini",
                            "\\text{coefficients not rational}"});
@@ -421,7 +423,8 @@ SolveResult solve(const std::vector<double> &cin, int degree, double lo,
     {
         const double A = cur[2], B = cur[1], C = cur[0];
         const double D = B * B - 4 * A * C;
-        R.steps.push_back({"quadratic leftover: A=" + n(A) + " B=" + n(B) +
+        R.steps.push_back({"quadratic" + std::string(degree == 2 ? " equation" : " leftover") +
+                               ": A=" + n(A) + " B=" + n(B) +
                                " C=" + n(C) + ", disc = " + n(D),
                            "A = " + n(A) + ",\\ B = " + n(B) +
                                ",\\ C = " + n(C) +
