@@ -509,4 +509,182 @@ SolveResult solve(const std::vector<double> &cin, int degree, double lo,
     return R;
 }
 
+FactorResult factorize(const std::vector<double> &cin, int degree)
+{
+    FactorResult F;
+    std::vector<double> cur = cin;
+    int deg = degree;
+    if (deg < 1)
+    {
+        F.note = "constant: nothing to factor";
+        return F;
+    }
+    F.ok = true;
+    F.steps.push_back({"factor: " + polyTex(cur), "f(x) = " + polyTex(cur)});
+
+    // scale to integer coefficients (same trick as solve)
+    std::vector<long long> ic(cur.size());
+    bool ints = false;
+    for (long long g = 1; g <= 12 && !ints; ++g)
+    {
+        bool ok = true;
+        for (size_t k = 0; k < cur.size(); ++k)
+        {
+            const double v = cur[k] * (double)g;
+            if (fabs(v - round(v)) > 1e-9)
+            {
+                ok = false;
+                break;
+            }
+            ic[k] = (long long)round(v);
+        }
+        ints = ok;
+    }
+
+    std::vector<double> roots; // with multiplicity, found linear factors
+    const double origLead = cur.back();
+
+    // rational candidate roots
+    std::vector<double> cands;
+    if (ints)
+    {
+        std::vector<long long> ps, qs;
+        const long long a0 = llabs(ic[0]) ? llabs(ic[0]) : 1;
+        const long long an = llabs(ic.back()) ? llabs(ic.back()) : 1;
+        for (long long d = 1; d * d <= std::max<long long>(a0, 1) && ps.size() < 24; ++d)
+            if (a0 % d == 0)
+            {
+                ps.push_back(d);
+                if (a0 / d != d)
+                    ps.push_back(a0 / d);
+            }
+        for (long long d = 1; d * d <= an && qs.size() < 12; ++d)
+            if (an % d == 0)
+            {
+                qs.push_back(d);
+                if (an / d != d)
+                    qs.push_back(an / d);
+            }
+        std::set<std::pair<long long, long long>> seen;
+        for (long long p : ps)
+            for (long long q : qs)
+            {
+                if (!seen.insert({p, q}).second)
+                    continue;
+                cands.push_back((double)p / (double)q);
+                cands.push_back(-(double)p / (double)q);
+            }
+        std::sort(cands.begin(), cands.end());
+    }
+
+    while (deg >= 1)
+    {
+        double root = 0.0;
+        bool got = false;
+        for (double r : cands)
+            if (fabs(horner(cur, r)) < 1e-9)
+            {
+                root = r;
+                got = true;
+                break;
+            }
+        if (!got && deg == 3)
+        {
+            // one irrational real root: peel it approximately via Cardano
+            const double a = cur[3], b = cur[2], cc = cur[1], d = cur[0];
+            const double p = (3 * a * cc - b * b) / (3 * a * a);
+            const double q =
+                (2 * b * b * b - 9 * a * b * cc + 27 * a * a * d) /
+                (27 * a * a * a);
+            const double D = (q / 2) * (q / 2) + (p / 3) * (p / 3) * (p / 3);
+            if (D >= -1e-12)
+            {
+                const double sq = sqrt(std::max(0.0, D));
+                root = std::cbrt(-q / 2 + sq) + std::cbrt(-q / 2 - sq) -
+                       b / (3 * a);
+                got = true;
+                F.note = "approximate factorization (irrational real root)";
+                F.steps.push_back({"irrational real root via Cardano: " + n(root),
+                                   "x_0 = " + n(root)});
+            }
+        }
+        if (!got)
+            break;
+        roots.push_back(root);
+        std::vector<double> q(cur.size() - 1, 0.0);
+        q[cur.size() - 2] = cur.back();
+        for (size_t k = cur.size() - 2; k-- > 0;)
+            q[k] = cur[k + 1] + root * q[k + 1];
+        F.steps.push_back({"divide by (x " +
+                               (root < 0 ? "+ " + n(-root) : "- " + n(root)) +
+                               ") -> " + polyTex(q),
+                           "Q(x) = " + polyTex(q)});
+        cur = q;
+        --deg;
+    }
+
+    // build the factored string
+    std::string txt, tex;
+    // Prefix the original leading coefficient only when everything was
+    // peeled into linear factors (cur == [origLead]); otherwise the
+    // leftover quadratic already carries it.
+    if (deg == 0 && !roots.empty() && fabs(origLead - 1.0) > 1e-12)
+    {
+        txt = n(origLead);
+        tex = n(origLead) + " \\cdot ";
+    }
+    // group multiplicities
+    std::sort(roots.begin(), roots.end());
+    size_t i = 0;
+    while (i < roots.size())
+    {
+        size_t j = i;
+        while (j + 1 < roots.size() && fabs(roots[j + 1] - roots[i]) < 1e-9)
+            ++j;
+        const size_t mult = j - i + 1;
+        const double r = roots[i];
+        std::string one, oneTex;
+        if (fabs(r) < 1e-12)
+        {
+            one = "x";
+            oneTex = "x";
+        }
+        else
+        {
+            one = "(x" + (r < 0 ? " + " + n(-r) : " - " + n(r)) + ")";
+            oneTex = "(x" + (r < 0 ? "+" + n(-r) : "-" + n(r)) + ")";
+        }
+        if (mult > 1)
+        {
+            one += "^" + std::to_string(mult);
+            oneTex += "^{" + std::to_string(mult) + "}";
+        }
+        txt += one;
+        tex += oneTex;
+        F.factors.push_back(one);
+        i = j + 1;
+    }
+    if (deg >= 1)
+    {
+        // leftover quadratic (or higher): keep as-is
+        std::string pTex = polyTex(cur);
+        if (deg >= 2)
+        {
+            const double A = cur[2], B = cur[1], C = cur[0];
+            const double D = B * B - 4 * A * C;
+            if (D < -1e-12)
+            {
+                F.note = (F.note.empty() ? "" : F.note + "; ") +
+                         "quadratic leftover has no real roots";
+            }
+        }
+        txt += "(" + pTex + ")";
+        tex += "\\left(" + pTex + "\\right)";
+        F.factors.push_back("(" + pTex + ")");
+    }
+    F.factored = txt;
+    F.factoredTex = tex;
+    return F;
+}
+
 } // namespace poly

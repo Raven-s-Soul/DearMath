@@ -291,7 +291,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":steps <f>       evaluation trace, one line per rule \n", colInfo);
         logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
         logger.log(out + ":solvesteps <f> a b   bisection, one line per iteration \n", colInfo);
-        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
+
+        logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
+        colInfo);        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
         logger.log(out + ":note            toggle the minimal Notebook view (black ink on white) \n", colInfo);
 
         logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
@@ -889,6 +891,30 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         return;
     }
 
+    if (cmd == ":factor")
+    {
+        const std::string expr = trim(input.substr(cmd.size()));
+        std::vector<double> cf;
+        int deg = 0;
+        std::string perr;
+        if (expr.empty() || !poly::coefficients(expr, cf, deg, perr))
+        {
+            out += (perr.empty() ? "Usage: :factor <polynomial in x>" : perr) + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        const poly::FactorResult f = poly::factorize(cf, deg);
+        for (const auto &st : f.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!f.note.empty())
+        {
+            out += f.note + " \n";
+            logger.log(out, colInfo);
+        }
+        if (!f.factored.empty())
+            logger.logMath("= " + f.factored + " ", f.factoredTex, expr, colResult);
+        return;
+    }
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
         cmd == ":ode45")
@@ -1168,7 +1194,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
+                                ":factor", ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

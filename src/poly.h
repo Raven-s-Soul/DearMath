@@ -34,4 +34,18 @@ bool coefficients(const std::string &expr, std::vector<double> &c,
 SolveResult solve(const std::vector<double> &c, int degree, double lo,
                   double hi);
 
+// Factorization over the rationals (approximate over the reals when the
+// roots are irrational): reuses the Ruffini machinery from solve().
+struct FactorResult
+{
+    bool ok = false;                // polynomial handled
+    std::vector<Step> steps;        // trace
+    std::string factored;           // plain text, e.g. "(x-2)(x+2)(x^2+1)"
+    std::string factoredTex;        // LaTeX form of the same
+    std::vector<std::string> factors; // individual factor strings (plain)
+    std::string note;               // e.g. "x^2+1 is irreducible over R"
+};
+
+FactorResult factorize(const std::vector<double> &c, int degree);
+
 } // namespace poly

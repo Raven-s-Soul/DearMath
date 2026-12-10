@@ -614,6 +614,7 @@ int main(int argc, char **argv)
     bool latexOnly = false;   // --latex: print the LaTeX form and exit
     bool stepsMode = false;   // --steps: print the evaluation trace
     bool solveStepsMode = false; // --solvesteps: exact polynomial algebra
+    bool factorMode = false;       // --factor: polynomial factorization
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
     int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
     double analysisArg[3] = {0.0, 0.0, 0.0};
@@ -661,6 +662,11 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--solvesteps") == 0)
         {
             solveStepsMode = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--factor") == 0)
+        {
+            factorMode = true;
             continue;
         }
         if (std::strcmp(argv[i], "--solve") == 0 && i + 2 < argc)
@@ -784,7 +790,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -1006,6 +1012,43 @@ int main(int argc, char **argv)
                     std::fprintf(stderr, "%s\n", r.error.c_str());
             }
             return r.ok ? 0 : 1;
+        }
+
+        if (factorMode)
+        {
+            std::vector<double> cf;
+            int deg = 0;
+            std::string perr;
+            if (!poly::coefficients(expr, cf, deg, perr))
+            {
+                const std::string msg = "not a polynomial in x: " + perr;
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(msg).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", msg.c_str());
+                return 1;
+            }
+            const poly::FactorResult f = poly::factorize(cf, deg);
+            if (g_json)
+            {
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"factor\",\"factors\":[",
+                            jsonEscape(expr).c_str());
+                for (size_t fi = 0; fi < f.factors.size(); ++fi)
+                    std::printf(fi ? ",\"%s\"" : "\"%s\"",
+                                jsonEscape(f.factors[fi]).c_str());
+                std::printf("],\"factored\":\"%s\"", jsonEscape(f.factored).c_str());
+                if (!f.note.empty())
+                    std::printf(",\"note\":\"%s\"", jsonEscape(f.note).c_str());
+                std::printf("}\n");
+            }
+            else
+            {
+                std::printf("%s = %s\n", expr.c_str(), f.factored.c_str());
+                if (!f.note.empty())
+                    std::printf("(%s)\n", f.note.c_str());
+            }
+            return 0;
         }
 
         if (solveStepsMode)

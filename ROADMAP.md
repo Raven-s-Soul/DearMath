@@ -216,6 +216,11 @@ machinery) are hidden unless they are the whole expression.
   rules first, root rule last). GUI logs each step as a rich line whose [TeX]
   renders d/dx[from] 	o to; CLI --diffsteps + --json kind:"diffsteps"
   [{rule,from,to}]; ctest cli_diffsteps; E2E verified via agent injection.
+  ✔ :factor <polynomial> / CLI --factor (kind "factor"): full factorization
+  with multiplicity ((x+2)(x-1)^2), rational leading coefficient prefix
+  (2(x+3)(x-1)), irreducible quadratic leftover kept with a note, and an
+  approximate real factorization (Cardano root peeled, labelled) when the
+  cubic has no rational roots. ctest cli_factor + unit asserts.
   ✔ :solvesteps <expr> [a b] EXACT ALGEBRA (src/poly.{h,cpp}): polynomial
   detection from the expression, rational-root test, Ruffini synthetic
   division deflation, quadratic formula, Cardano for irreducible cubics

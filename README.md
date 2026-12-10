@@ -59,7 +59,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     `[TeX]` (toggle the typeset formula right under the line) and `[plot]` (plot
     that line's expression in the Graph window).
 
-•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:solvesteps x^2-5x+6` (exact algebra: rational roots, Ruffini, quadratic formula, Cardano; bisection fallback for non-polynomials), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
+•  **Analysis commands** — `:solve x^2-2 1 3` (roots), `:solvesteps x^2-5x+6` (step-by-step exact algebra: rational roots, Ruffini, quadratic formula, Cardano; bisection fallback for non-polynomials), `:factor x^4-5x^2+4` (factorization with multiplicity, irreducibles kept), `:int sin(x) 0 pi` (definite integrals), `:diff x^3 2` (numerical derivative) and `:diff x^3` (symbolic d/dx — simplified, printed and plotted), `:ode -y 0 1 1 0.1` (RK4 initial-value problem, curve drawn in orange), `:ode2 -y 0 1 0 1.57 0.01` (second-order y'' = f), `:sys y2 ; -y1 0 1.57 0.01 1 0` (first-order systems)
 
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```

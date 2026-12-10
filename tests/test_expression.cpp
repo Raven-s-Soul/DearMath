@@ -172,6 +172,51 @@ static int polyTests(int failures)
         else
             std::printf("ok    x^4-5x^2+4 -> {-2,-1,1,2}\n");
     }
+    // factorize(): rational factorization + irreducible leftover.
+    {
+        std::vector<double> fc;
+        int fdeg = 0;
+        std::string ferr;
+        if (!poly::coefficients("x^2-5x+6", fc, fdeg, ferr))
+        {
+            std::printf("FAIL  factor parse\n");
+            ++failures;
+        }
+        poly::FactorResult fa = poly::factorize(fc, fdeg);
+        if (fa.factored != "(x - 2)(x - 3)")
+        {
+            std::printf("FAIL  x^2-5x+6 -> got %s\n", fa.factored.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    factor x^2-5x+6 = (x - 2)(x - 3)\n");
+        if (!poly::coefficients("x^3-3x+2", fc, fdeg, ferr))
+        {
+            std::printf("FAIL  factor parse2\n");
+            ++failures;
+        }
+        poly::FactorResult fb = poly::factorize(fc, fdeg);
+        if (fb.factored != "(x + 2)(x - 1)^2")
+        {
+            std::printf("FAIL  x^3-3x+2 -> got %s\n", fb.factored.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    factor x^3-3x+2 = (x + 2)(x - 1)^2\n");
+        if (!poly::coefficients("2x^2+4x-6", fc, fdeg, ferr))
+        {
+            std::printf("FAIL  factor parse3\n");
+            ++failures;
+        }
+        poly::FactorResult fc2 = poly::factorize(fc, fdeg);
+        if (fc2.factored != "2(x + 3)(x - 1)")
+        {
+            std::printf("FAIL  2x^2+4x-6 -> got %s\n", fc2.factored.c_str());
+            ++failures;
+        }
+        else
+            std::printf("ok    factor 2x^2+4x-6 = 2(x + 3)(x - 1)\n");
+    }
     return failures;
 }
 int main()
