@@ -616,6 +616,8 @@ int main(int argc, char **argv)
     bool solveStepsMode = false; // --solvesteps: exact polynomial algebra
     bool factorMode = false;       // --factor: polynomial factorization
     bool bdfMode = false;          // --bdf x0 y0 x1: stiff BDF solver
+    bool pointsMode = false;       // --points: sample f(x) over --range
+    int pointSamples = 200;
     double bdfArg[3] = {0, 0, 0};
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
     int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
@@ -669,6 +671,16 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--factor") == 0)
         {
             factorMode = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--points") == 0)
+        {
+            pointsMode = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--samples") == 0 && i + 1 < argc)
+        {
+            pointSamples = std::max(4, std::atoi(argv[++i]));
             continue;
         }
         if (std::strcmp(argv[i], "--bdf") == 0 && i + 3 < argc)
@@ -801,7 +813,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -1060,6 +1072,52 @@ int main(int argc, char **argv)
             else
                 std::printf("y(%g) = %.12g  (%zu steps, BDF1/2)\n", bdfArg[2], o.value,
                             o.points.size());
+            return 0;
+        }
+
+        if (pointsMode)
+        {
+            // Sample y = f(x) over --range as a JSON polyline (AI/graph data).
+            math::Expression e;
+            std::string perr;
+            if (!e.compile(expr, true, perr))
+            {
+                const std::string msg = "compile: " + perr;
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(msg).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", msg.c_str());
+                return 1;
+            }
+            if (!haveRange)
+            {
+                plotRange.xmin = -10.0;
+                plotRange.xmax = 10.0;
+            }
+            const int n = pointSamples > 0 ? pointSamples : 200;
+            const double dx = (plotRange.xmax - plotRange.xmin) / (double)n;
+            if (g_json)
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"points\",\"xmin\":%g,"
+                            "\"xmax\":%g,\"n\":%d,\"points\":[",
+                            jsonEscape(expr).c_str(), plotRange.xmin, plotRange.xmax, n);
+            for (int i = 0; i <= n; ++i)
+            {
+                const double x = plotRange.xmin + dx * (double)i;
+                bool ok = true;
+                const double y = e.evaluate(x, 0.0, ok);
+                char numBuf[32];
+                const bool finite = ok && std::isfinite(y);
+                if (finite)
+                    std::snprintf(numBuf, sizeof(numBuf), "%.12g", y);
+                if (g_json)
+                    std::printf("%s[%g,%s]", i ? "," : "", x,
+                                finite ? numBuf : "null");
+                else
+                    std::printf("%g %s\n", x, finite ? numBuf : "nan");
+            }
+            if (g_json)
+                std::printf("]}\n");
             return 0;
         }
 

@@ -224,6 +224,9 @@ machinery) are hidden unless they are the whole expression.
   (2(x+3)(x-1)), irreducible quadratic leftover kept with a note, and an
   approximate real factorization (Cardano root peeled, labelled) when the
   cubic has no rational roots. ctest cli_factor + unit asserts.
+  ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
+  JSON (kind "points", discontinuities as null) — graph data for AI consumers
+  without a screen. ctest cli_points.
   ✔ :solvesteps <expr> [a b] EXACT ALGEBRA (src/poly.{h,cpp}): polynomial
   detection from the expression, rational-root test, Ruffini synthetic
   division deflation, quadratic formula, Cardano for irreducible cubics
