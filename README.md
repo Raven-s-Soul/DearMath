@@ -104,6 +104,8 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     daemon as its variable store, and the GUI console takes `:daemon
     <port>` / `:daemon off` / `:daemon shutdown` to mirror assignments live
     and stop the store process from inside the GUI.
+    Read the whole shared store in one call:
+    `DearMathCLI --daemon <port> --state` (JSON `kind:"state"` — every live key/value).
 
     And agents can type into the GUI console itself: launch the GUI with
     `DEARMATH_DAEMON=<port>` (auto-connect) and then

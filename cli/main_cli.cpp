@@ -606,6 +606,7 @@ int main(int argc, char **argv)
     int daemonPort = 0;
     std::string plotPath;
     std::string execLine;   // --exec: inject a console line into the GUI
+    bool doState = false;     // --state: dump the daemon variable store
     bool doLogget = false;  // --logget: read back the GUI console log tail
     int loggetN = 20;
     bool waitAfterExec = false;
@@ -731,6 +732,11 @@ int main(int argc, char **argv)
             execLine = argv[++i];
             continue;
         }
+        if (std::strcmp(argv[i], "--state") == 0)
+        {
+            doState = true;
+            continue;
+        }
         if (std::strcmp(argv[i], "--logget") == 0)
         {
             doLogget = true;
@@ -769,11 +775,11 @@ int main(int argc, char **argv)
     // Agent console injection (requires --daemon): --exec queues one line
     // into a connected DearMath GUI console; --logget reads that console's
     // recent log lines back. --exec --logget waits for the GUI to run it.
-    if (!execLine.empty() || doLogget)
+    if (!execLine.empty() || doLogget || doState)
     {
         if (!g_daemonMode)
         {
-            std::fprintf(stderr, "--exec/--logget require --daemon <port>\n");
+            std::fprintf(stderr, "--exec/--logget/--state require --daemon <port>\n");
             return 2;
         }
         if (!execLine.empty())
@@ -801,6 +807,31 @@ int main(int argc, char **argv)
             }
             for (const auto &l : r.lines)
                 std::printf("%s\n", l.c_str());
+        }
+        if (doState)
+        {
+            std::string derr;
+            const auto ks = g_daemon.keys(derr);
+            if (!derr.empty())
+            {
+                std::fprintf(stderr, "state: %s\n", derr.c_str());
+                return 1;
+            }
+            if (g_json)
+                std::printf("{\"ok\":true,\"kind\":\"state\",\"vars\":{");
+            for (size_t ki = 0; ki < ks.size(); ++ki)
+            {
+                std::string v, terr;
+                if (!g_daemon.get(ks[ki], v, terr))
+                    continue;
+                if (g_json)
+                    std::printf("%s\"%s\":\"%s\"", ki ? "," : "",
+                                jsonEscape(ks[ki]).c_str(), jsonEscape(v).c_str());
+                else
+                    std::printf("%s = %s\n", ks[ki].c_str(), v.c_str());
+            }
+            if (g_json)
+                std::printf("}}\n");
         }
         return 0;
     }
