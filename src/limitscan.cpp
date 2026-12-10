@@ -48,7 +48,7 @@ Trace limitAt(const math::Expression &e, double a, bool atInfinity)
             // infinite value is meaningful; NaN is not
             if (!ok1 || !ok2 || std::isnan(fr[k]) || std::isnan(fl[k]))
             {
-                fr[k] = fl[k] = 0.0 / 0.0;
+                fr[k] = fl[k] = std::nan("");
                 bad = true;
                 break;
             }

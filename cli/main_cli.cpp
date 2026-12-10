@@ -17,6 +17,7 @@
 #include "../src/poly.h"
 #include "../src/numth.h"
 #include "../src/limitscan.h"
+#include "../src/eigen.h"
 #include "../daemon/client.h"
 
 #include <algorithm>
@@ -619,6 +620,8 @@ int main(int argc, char **argv)
     bool solveStepsMode = false; // --solvesteps: exact polynomial algebra
     bool factorMode = false;       // --factor: polynomial factorization
     bool bdfMode = false;          // --bdf x0 y0 x1: stiff BDF solver
+    const char *eigKind = nullptr;
+    std::string eigArg;
     bool limitMode = false;        // --limit <a|inf> <expr>: numeric limit
     bool taylorMode = false;       // --taylor <x0> <n> <expr>: Peano Taylor
     double limA = 0.0;
@@ -709,6 +712,14 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--samples") == 0 && i + 1 < argc)
         {
             pointSamples = std::max(4, std::atoi(argv[++i]));
+            continue;
+        }
+        if ((std::strcmp(argv[i], "--eig") == 0 ||
+             std::strcmp(argv[i], "--gs") == 0 ||
+             std::strcmp(argv[i], "--rc") == 0) && i + 1 < argc)
+        {
+            eigKind = argv[i] + 2; // "eig" / "gs" / "rc"
+            eigArg = argv[++i];
             continue;
         }
         if (std::strcmp(argv[i], "--limit") == 0 && i + 1 < argc)
@@ -954,6 +965,55 @@ int main(int argc, char **argv)
         }
 
 
+    if (eigKind)
+    {
+            math::Matrix em;
+            std::string merr;
+            if (!math::parseArrayLiteral(eigArg, em, merr))
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(eigArg).c_str(), jsonEscape(merr).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", merr.c_str());
+                return 1;
+            }
+            eigen::Trace et = std::strcmp(eigKind, "eig") == 0
+                ? eigen::eigenSteps(em)
+                : (std::strcmp(eigKind, "gs") == 0
+                       ? eigen::gramSchmidtSteps(em)
+                       : eigen::roucheCapelliSteps(em));
+            if (!et.ok)
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(eigArg).c_str(), jsonEscape(et.error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", et.error.c_str());
+                return 1;
+            }
+            if (g_json)
+            {
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"%s\",",
+                            jsonEscape(eigArg).c_str(), eigKind);
+                std::printf("\"result\":\"%s\",\"resultTex\":\"%s\",\"steps\":[",
+                            jsonEscape(et.result).c_str(),
+                            jsonEscape(et.resultTex).c_str());
+                for (size_t s = 0; s < et.steps.size(); ++s)
+                    std::printf("%s{\"text\":\"%s\",\"latex\":\"%s\"}",
+                                s ? "," : "", jsonEscape(et.steps[s].text).c_str(),
+                                jsonEscape(et.steps[s].latex).c_str());
+                std::printf("]}\n");
+            }
+            else
+            {
+                for (const auto &st : et.steps)
+                    std::printf("%s\n", st.text.c_str());
+                std::printf("%s\n", et.result.c_str());
+            }
+            return 0;
+        }
+        if (limitMode || taylorMode)
     if (a0 && std::strcmp(a0, "--schema") == 0)
     {
         // Machine-readable capability manifest for agents: what this build
@@ -962,7 +1022,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",

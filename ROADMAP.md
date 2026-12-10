@@ -247,9 +247,17 @@ machinery) are hidden unless they are the whole expression.
   f^(k)(x0)/k! table. CLI --limit/--taylor (kind limit/taylor). MicroTeX
   renders \lim_{x \to 0} \frac{\sin x}{x} = 1 and P_5(x) = ... + o(x^5)
   (vision-verified PNGs). ctest cli_limit cli_taylor + 6 unit asserts.
+  ✔ NEW MODULE src/eigen: :eig <A> characteristic polynomial
+  det(A-λI) (interpolated + integer rounding), rational-root test +
+  Ruffini deflation + quadratic formula, eigenvectors from rref(A-λI)
+  null-space, diagonalizable/defective verdict, complex pair detection;
+  :gs Gram-Schmidt (projection coefficients, dependency detection);
+  :rc Rouche-Capelli (rk(A) vs rk(A|b) vs n + unique/infinite/impossible
+  + solution values). CLI --eig/--gs/--rc (kind eig/gs/rc). ctest
+  cli_eig cli_rc assert content. µ0.0/0.0 replaced by std::nan (MSVC C2124).
   ✘ Course parity (from Analisi-Matematica-I / Geometria-e-Combinatoria):
-  series convergence tests (ratio/root/Leibniz); :eigen + diagonalization,
-  Gram-Schmidt, Rouché-Capelli classification.
+  series convergence tests (ratio/root/Leibniz); :cross product in
+  Euclidean spaces (module 8), projections/distances.
   ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
   JSON (kind "points", discontinuities as null) — graph data for AI consumers
   without a screen. ctest cli_points.

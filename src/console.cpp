@@ -8,6 +8,7 @@
 #include "poly.h"
 #include "numth.h"
 #include "limitscan.h"
+#include "eigen.h"
 
 #include <algorithm>
 #include <fstream>
@@ -296,6 +297,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":solvesteps <f> a b   bisection, one line per iteration \n", colInfo);
         logger.log(out + ":limit <f> a|inf    numeric two-sided limit probe \n", colInfo);
         logger.log(out + ":taylor <f> x0 n    Peano Taylor polynomial with derivative table \n", colInfo);
+        logger.log(out + ":eig <A> | :gs <vectors> | :rc <A|b>   eigen, Gram-Schmidt, Rouche-Capelli \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
         colInfo);        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
@@ -974,6 +976,32 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    // Linear algebra homework methods: :eig <A>, :gs <rows=vectors>, :rc <A|b>.
+    if (cmd == ":eig" || cmd == ":gs" || cmd == ":rc")
+    {
+        std::string rest = trim(input.substr(cmd.size()));
+        math::MatResult mr = math::matEval(rest, vars.matrices());
+        if (!mr.ok || !mr.isMatrix)
+        {
+            out += (mr.error.empty() ? "need a matrix literal or name"
+                                     : mr.error) + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        eigen::Trace t = cmd == ":eig" ? eigen::eigenSteps(mr.matrix)
+                       : cmd == ":gs"  ? eigen::gramSchmidtSteps(mr.matrix)
+                                       : eigen::roucheCapelliSteps(mr.matrix);
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     // Limit and Taylor (Peano) commands: :limit <f> a|inf, :taylor <f> x0 n.
     if (cmd == ":limit" || cmd == ":taylor")
     {
@@ -1337,7 +1365,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":eig", ":gs", ":rc", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

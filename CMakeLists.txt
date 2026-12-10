@@ -97,6 +97,8 @@ add_library(dearmath_engine STATIC
     src/numth.h
     src/limitscan.cpp
     src/limitscan.h
+    src/eigen.cpp
+    src/eigen.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -134,6 +136,12 @@ add_test(NAME cli_solvesteps COMMAND DearMathCLI --solvesteps "x^2-5x+6")
 add_test(NAME cli_factor COMMAND DearMathCLI --json --factor "x^4-5x^2+4")
 add_test(NAME cli_bdf COMMAND DearMathCLI --json --bdf 0 0 5 "-100*(y-cos(x))")
 add_test(NAME cli_points COMMAND DearMathCLI --json --points --samples 10 --range 0 1 "x^2")
+add_test(NAME cli_eig COMMAND DearMathCLI --eig "[2, 1; 1, 2]")
+set_tests_properties(cli_eig PROPERTIES
+    PASS_REGULAR_EXPRESSION "eigenvalues: 1, 3")
+add_test(NAME cli_rc COMMAND DearMathCLI --rc "[1, 2, 3; 2, 4, 7]")
+set_tests_properties(cli_rc PROPERTIES
+    PASS_REGULAR_EXPRESSION "system has NO solution")
 add_test(NAME cli_limit COMMAND DearMathCLI --limit 0 "sin(x)/x")
 set_tests_properties(cli_limit PROPERTIES
     PASS_REGULAR_EXPRESSION "L = 1")
