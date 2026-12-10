@@ -258,6 +258,27 @@ machinery) are hidden unless they are the whole expression.
   ✘ Course parity (from Analisi-Matematica-I / Geometria-e-Combinatoria):
   series convergence tests (ratio/root/Leibniz); :cross product in
   Euclidean spaces (module 8), projections/distances.
+  Planned design (agreed 2026-12-10, NOT started):
+  - src/series.{h,cpp}: Trace seriesSteps(exprSource) - x plays n, sample
+    a_n at integers 1..400. Order of tests a student uses: term test
+    (|a_400| not tending 0 -> diverges), ratio L=mean|a_{k+1}/a_k| (L<0.97
+    converges / L>1.03 diverges), root test |a_k|^(1/k), Leibniz (sign
+    alternation + monotone |a| + limit 0; mark CONDITIONAL when the
+    absolute series fails the p-fit), p-fit p = ln|a_200/a_400|/ln2 vs
+    p-series (p>1 converges). Sum estimate = S_400 + tail (geometric
+    a_401*L/(1-L) or integral 400^(1-p)/(p-1)). GUI :series <f>, CLI
+    --series <expr> (dispatch BEFORE the one-shot/REPL path like --nt),
+    ctest cli_series regex "converges"/"diverges" on 1/x^2 and 1/x.
+  - Euclidean module additions in eigen.{h,cpp}: crossSteps (3D, component
+    formula + c.a = c.b = 0 check + |c| area), projSteps (proj = (a.b/a.a)a
+    + distance), angleSteps (cos theta, degrees), depSteps (rank vs count of
+    rows=vectors). GUI :cross/:proj/:angle :dep take two bracket literals;
+    needs a top-level bracket-group splitter helper (nesting counter).
+    CLI --cross <u> <v> etc with dedicated argv slots (not expr).
+  - Keep plain-text trace ASCII-only (cp1252), LaTeX arms may use \\lambda.
+  Session state at writing: numth/limitscan/eigen modules done and green
+  (ctest 21/21 + 119 unit asserts, MSVC gate BUILD=0), local commits
+  c864bbe..fba3551 NOT pushed (push only when user says).
   ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
   JSON (kind "points", discontinuities as null) — graph data for AI consumers
   without a screen. ctest cli_points.
