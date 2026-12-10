@@ -34,6 +34,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Vectors, matrices, complex numbers** — matrix literals and mixed math in the console **and the CLI** (`v = [1,2,3]`, `m = [1,2;3,4]` (also `[[1,2],[3,4]]`), `2*v`, `m*m`, `det(m)`), plus `norm`, `cross`, `inv`, `eye`, `solve(m, b)` for linear systems, `rref(m)` / `rank(m)`, `element(r, c, m)`, `trace(m)` (and `tr(m)` = transpose), and statistics over all elements (`sum`, `mean`, `std`, `var`, `median`, `min`, `max`, `len`); complex numbers with `i` (`(3+4i)*(1-i)`, `sqrt(-4) = 2i`, `exp(i*pi) = -1`, `abs(3+4i) = 5`) in both console and CLI
 
+•  **Number theory & combinatorics, traced like homework** — GUI `:gcd 1071 462`, `:bezout`, `:modinv 7 26`, `:cong 6 8 14`, `:crt 2 3 3 5 2 7` (Chinese Remainder), `:prime 360`, `:fact 10`, `:choose 10 3`, `:pascal 6`, `:binom 4` (Newton expansion); CLI `--nt <op> <integers>` (JSON `kind:"nt"`). Every line shows the hand method (Euclid chain, Bézout back-substitution, discriminant-style steps) with a LaTeX render.
 •  **Plot export** — `DearMathCLI --plot curve.png "tan(x)" --range -7 7`
     renders a real PNG (axes, nice grid, pen lifts at asymptotes) with no
     display involved — an AI agent can produce and attach figures headless.

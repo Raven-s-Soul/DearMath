@@ -3,6 +3,7 @@
 
 #include "../src/expression.h"
 #include "../src/poly.h"
+#include "../src/numth.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -216,6 +217,31 @@ static int polyTests(int failures)
         }
         else
             std::printf("ok    factor 2x^2+4x-6 = 2(x + 3)(x - 1)\n");
+    }
+    // numth(): classical number theory / combinatorics results.
+    {
+        struct Expect { numth::Trace t; const char *want; const char *name; };
+        std::vector<Expect> exps;
+        exps.push_back({numth::gcdSteps(1071, 462), "gcd(1071, 462) = 21", "gcd"});
+        exps.push_back({numth::crtSteps({{2, 3}, {3, 5}, {2, 7}}), "x = 23 (mod 105)", "crt"});
+        exps.push_back({numth::factorSteps(360), "360 = 2^3 * 3^2 * 5", "factor"});
+        exps.push_back({numth::binomialSteps(4), "(x + y)^4 = x^4 + 4x^3y + 6x^2y^2 + 4xy^3 + y^4", "binom"});
+        exps.push_back({numth::congSteps(6, 8, 14), "x = 6, 13 (mod 14)", "cong"});
+        exps.push_back({numth::chooseSteps(10, 3), "120" , "choose-tail"});
+        for (const auto &e : exps)
+        {
+            const bool isTail = std::string(e.name) == "choose-tail";
+            const bool good = e.t.ok && (isTail ? e.t.result.find("= 120") != std::string::npos
+                                           : e.t.result == e.want);
+            if (!good)
+            {
+                std::printf("FAIL  numth %s -> got %s\n", e.name,
+                              e.t.ok ? e.t.result.c_str() : e.t.error.c_str());
+                ++failures;
+            }
+            else
+                std::printf("ok    numth %s\n", e.name);
+        }
     }
     return failures;
 }

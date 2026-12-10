@@ -227,6 +227,23 @@ machinery) are hidden unless they are the whole expression.
   ✔ CLI --daemon <port> --state: one-call JSON dump of the whole shared
   variable store (kind "state"); verified live (GUI assignment b = 42 appears
   in the dump).
+  ✔ :solvesteps degree-2 polynomials go straight to the standard
+  quadratic formula (A, B, C, \Delta, then (-b±√Δ)/2a) instead of the
+  rational-root test; Ruffini stays for deg>=3.
+  ✔ NEW MODULE src/numth: number theory + combinatorics with hand-method
+  traces — GUI :gcd :lcm :bezout :modinv :cong :crt :prime :fact :choose
+  :perm :distr :crep :pascal :binom and CLI --nt <op> <integers>
+  (kind "nt" steps+result). Euclid chain, Bezout back-substitution,
+  congruence d|b criterion with d solutions, pairwise CRT merge (with
+  incompatibility detection), trial-division factorization, multiplicative
+  C(n,k), stars-and-bars, Pascal rows, Newton binomial expansion.
+  Verified against hand-computed values (gcd 1071/462=21, CRT x≡23 mod 105,
+  6x≡8 mod 14 → x=6,13, 360=2^3·3^2·5, C(10,3)=120, (x+y)^4) +
+  MicroTeX renders \binom \dfrac \pmod \equiv. ctest cli_nt cli_crt.
+  ✘ Course parity (from Analisi-Matematica-I / Geometria-e-Combinatoria):
+  :limit (one-sided, notable limits), :taylor (Peano), series convergence
+  tests (ratio/root/Leibniz); :eigen + diagonalization, Gram-Schmidt,
+  Rouché-Capelli classification.
   ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
   JSON (kind "points", discontinuities as null) — graph data for AI consumers
   without a screen. ctest cli_points.

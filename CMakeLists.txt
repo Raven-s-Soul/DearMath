@@ -93,6 +93,8 @@ add_library(dearmath_engine STATIC
     src/calculus.h
     src/poly.cpp
     src/poly.h
+    src/numth.cpp
+    src/numth.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -130,6 +132,12 @@ add_test(NAME cli_solvesteps COMMAND DearMathCLI --solvesteps "x^2-5x+6")
 add_test(NAME cli_factor COMMAND DearMathCLI --json --factor "x^4-5x^2+4")
 add_test(NAME cli_bdf COMMAND DearMathCLI --json --bdf 0 0 5 "-100*(y-cos(x))")
 add_test(NAME cli_points COMMAND DearMathCLI --json --points --samples 10 --range 0 1 "x^2")
+add_test(NAME cli_nt COMMAND DearMathCLI --json --nt gcd 1071 462)
+add_test(NAME cli_crt COMMAND DearMathCLI --json --nt crt 2 3 3 5 2 7)
+set_tests_properties(cli_nt PROPERTIES
+    PASS_REGULAR_EXPRESSION "gcd\\(1071, 462\\) = 21")
+set_tests_properties(cli_crt PROPERTIES
+    PASS_REGULAR_EXPRESSION "x = 23 \\(mod 105\\)")
 add_test(NAME cli_diffsteps COMMAND DearMathCLI --diffsteps "x^2*sin(x)")
 add_test(NAME cli_analysis COMMAND DearMathCLI --json --solve 0 3 "x^2-2")
 add_test(NAME cli_ode COMMAND DearMathCLI --json --ode 0 1 1 "y")

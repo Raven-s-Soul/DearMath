@@ -6,6 +6,7 @@
 #include "calculus.h"
 #include "expression.h"
 #include "poly.h"
+#include "numth.h"
 
 #include <algorithm>
 #include <fstream>
@@ -295,6 +296,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
         colInfo);        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
+        logger.log(out + ":gcd :lcm :bezout :modinv :cong :crt :prime   number theory (traced) \n", colInfo);
+        logger.log(out + ":fact :choose :perm :distr :crep :pascal :binom   combinatorics (traced) \n", colInfo);
         logger.log(out + ":note            toggle the minimal Notebook view (black ink on white) \n", colInfo);
 
         logger.log(out + ":tex <expr>                typeset expression as LaTeX (Formula window) \n", colInfo);
@@ -916,6 +919,58 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
             logger.logMath("= " + f.factored + " ", f.factoredTex, expr, colResult);
         return;
     }
+    if (cmd == ":gcd" || cmd == ":lcm" || cmd == ":bezout" ||
+        cmd == ":modinv" || cmd == ":cong" || cmd == ":crt" ||
+        cmd == ":prime" || cmd == ":fact" || cmd == ":choose" ||
+        cmd == ":perm" || cmd == ":distr" || cmd == ":crep" ||
+        cmd == ":pascal" || cmd == ":binom")
+    {
+        std::vector<long long> iv;
+        std::string ierr;
+        if (!numth::parseInts(input.substr(cmd.size()), iv, ierr))
+        {
+            out += (ierr.empty() ? ("Usage: " + cmd + " <integers>") : ierr) + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        numth::Trace t;
+        if (cmd == ":gcd" && iv.size() == 2) t = numth::gcdSteps(iv[0], iv[1]);
+        else if (cmd == ":lcm" && iv.size() == 2) t = numth::lcmSteps(iv[0], iv[1]);
+        else if (cmd == ":bezout" && iv.size() == 2) t = numth::bezoutSteps(iv[0], iv[1]);
+        else if (cmd == ":modinv" && iv.size() == 2) t = numth::modInvSteps(iv[0], iv[1]);
+        else if (cmd == ":cong" && iv.size() == 3) t = numth::congSteps(iv[0], iv[1], iv[2]);
+        else if (cmd == ":prime" && iv.size() == 1) t = numth::factorSteps(iv[0]);
+        else if (cmd == ":fact" && iv.size() == 1) t = numth::factSteps(iv[0]);
+        else if (cmd == ":choose" && iv.size() == 2) t = numth::chooseSteps(iv[0], iv[1]);
+        else if (cmd == ":perm" && iv.size() == 1) t = numth::permSteps(iv[0]);
+        else if (cmd == ":distr" && iv.size() == 2) t = numth::arrangementsSteps(iv[0], iv[1]);
+        else if (cmd == ":crep" && iv.size() == 2) t = numth::chooseRepSteps(iv[0], iv[1]);
+        else if (cmd == ":pascal" && iv.size() == 1) t = numth::pascalSteps(iv[0]);
+        else if (cmd == ":binom" && iv.size() == 1) t = numth::binomialSteps(iv[0]);
+        else if (cmd == ":crt" && iv.size() >= 4 && iv.size() % 2 == 0)
+        {
+            std::vector<std::pair<long long, long long>> cs;
+            for (size_t k = 0; k + 1 < iv.size(); k += 2)
+                cs.push_back({iv[k], iv[k + 1]});
+            t = numth::crtSteps(cs);
+        }
+        else
+        {
+            out += "Usage: " + cmd + " <integers>   (:cong a b m, :crt a1 m1 a2 m2 ...) \n";
+            logger.log(out, colError);
+            return;
+        }
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
         cmd == ":ode45" || cmd == ":bdf")
@@ -1201,7 +1256,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":factor", ":solve", ":solvesteps", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

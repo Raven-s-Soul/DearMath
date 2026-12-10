@@ -15,6 +15,7 @@
 #include "../src/matrix.h"
 #include "../src/calculus.h"
 #include "../src/poly.h"
+#include "../src/numth.h"
 #include "../daemon/client.h"
 
 #include <algorithm>
@@ -618,6 +619,9 @@ int main(int argc, char **argv)
     bool factorMode = false;       // --factor: polynomial factorization
     bool bdfMode = false;          // --bdf x0 y0 x1: stiff BDF solver
     bool pointsMode = false;       // --points: sample f(x) over --range
+    bool ntMode = false;           // --nt <op> ints: number theory / combinatorics
+    std::string ntOp;
+    std::vector<long long> ntArgs;
     int pointSamples = 200;
     double bdfArg[3] = {0, 0, 0};
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
@@ -672,6 +676,22 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--factor") == 0)
         {
             factorMode = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--nt") == 0 && i + 1 < argc)
+        {
+            // Number theory / combinatorics: --nt <op> <integers...>
+            ntMode = true;
+            ntOp = argv[++i];
+            while (i + 1 < argc)
+            {
+                char *end = nullptr;
+                const long long v = std::strtoll(argv[i + 1], &end, 10);
+                if (end == argv[i + 1] || *end != '\0')
+                    break;
+                ntArgs.push_back(v);
+                ++i;
+            }
             continue;
         }
         if (std::strcmp(argv[i], "--points") == 0)
@@ -836,6 +856,72 @@ int main(int argc, char **argv)
         return 0;
     }
 
+        if (ntMode)
+        {
+            // Number theory / combinatorics with hand-method traces.
+            numth::Trace t;
+            const std::string &op = ntOp;
+            const size_t n = ntArgs.size();
+            if (op == "gcd" && n == 2) t = numth::gcdSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "lcm" && n == 2) t = numth::lcmSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "bezout" && n == 2) t = numth::bezoutSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "modinv" && n == 2) t = numth::modInvSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "cong" && n == 3) t = numth::congSteps(ntArgs[0], ntArgs[1], ntArgs[2]);
+            else if (op == "prime" && n == 1) t = numth::factorSteps(ntArgs[0]);
+            else if (op == "fact" && n == 1) t = numth::factSteps(ntArgs[0]);
+            else if (op == "choose" && n == 2) t = numth::chooseSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "perm" && n == 1) t = numth::permSteps(ntArgs[0]);
+            else if (op == "distr" && n == 2) t = numth::arrangementsSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "crep" && n == 2) t = numth::chooseRepSteps(ntArgs[0], ntArgs[1]);
+            else if (op == "pascal" && n == 1) t = numth::pascalSteps(ntArgs[0]);
+            else if (op == "binom" && n == 1) t = numth::binomialSteps(ntArgs[0]);
+            else if (op == "crt" && n >= 4 && n % 2 == 0)
+            {
+                std::vector<std::pair<long long, long long>> cs;
+                for (size_t k = 0; k + 1 < n; k += 2)
+                    cs.push_back({ntArgs[k], ntArgs[k + 1]});
+                t = numth::crtSteps(cs);
+            }
+            else
+            {
+                const std::string msg =
+                    "unknown --nt op or wrong arg count: " + op;
+                if (g_json)
+                    std::printf("{\"ok\":false,\"kind\":\"nt\",\"error\":\"%s\"}\n",
+                                jsonEscape(msg).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", msg.c_str());
+                return 2;
+            }
+            if (!t.ok)
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"kind\":\"nt\",\"op\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(op).c_str(), jsonEscape(t.error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", t.error.c_str());
+                return 1;
+            }
+            if (g_json)
+            {
+                std::printf("{\"ok\":true,\"kind\":\"nt\",\"op\":\"%s\",\"steps\":[",
+                            jsonEscape(op).c_str());
+                for (size_t k = 0; k < t.steps.size(); ++k)
+                    std::printf("%s{\"text\":\"%s\",\"latex\":\"%s\"}", k ? "," : "",
+                                jsonEscape(t.steps[k].text).c_str(),
+                                jsonEscape(t.steps[k].latex).c_str());
+                std::printf("],\"result\":\"%s\"}\n", jsonEscape(t.result).c_str());
+            }
+            else
+            {
+                for (const auto &st : t.steps)
+                    std::printf("%s\n", st.text.c_str());
+                std::printf("%s\n", t.result.c_str());
+            }
+            return 0;
+        }
+
+
     if (a0 && std::strcmp(a0, "--schema") == 0)
     {
         // Machine-readable capability manifest for agents: what this build
@@ -844,7 +930,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
