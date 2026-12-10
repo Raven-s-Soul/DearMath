@@ -16,6 +16,7 @@
 #include "../src/calculus.h"
 #include "../src/poly.h"
 #include "../src/numth.h"
+#include "../src/limitscan.h"
 #include "../daemon/client.h"
 
 #include <algorithm>
@@ -618,6 +619,12 @@ int main(int argc, char **argv)
     bool solveStepsMode = false; // --solvesteps: exact polynomial algebra
     bool factorMode = false;       // --factor: polynomial factorization
     bool bdfMode = false;          // --bdf x0 y0 x1: stiff BDF solver
+    bool limitMode = false;        // --limit <a|inf> <expr>: numeric limit
+    bool taylorMode = false;       // --taylor <x0> <n> <expr>: Peano Taylor
+    double limA = 0.0;
+    bool limInf = false;
+    double tayX0 = 0.0;
+    int tayN = 3;
     bool pointsMode = false;       // --points: sample f(x) over --range
     bool ntMode = false;           // --nt <op> ints: number theory / combinatorics
     std::string ntOp;
@@ -702,6 +709,31 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--samples") == 0 && i + 1 < argc)
         {
             pointSamples = std::max(4, std::atoi(argv[++i]));
+            continue;
+        }
+        if (std::strcmp(argv[i], "--limit") == 0 && i + 1 < argc)
+        {
+            limitMode = true;
+            const std::string tok = argv[++i];
+            if (tok == "inf" || tok == "+inf")
+            {
+                limInf = true;
+                limA = 1.0;
+            }
+            else if (tok == "-inf")
+            {
+                limInf = true;
+                limA = -1.0;
+            }
+            else
+                limA = std::atof(tok.c_str());
+            continue;
+        }
+        if (std::strcmp(argv[i], "--taylor") == 0 && i + 2 < argc)
+        {
+            taylorMode = true;
+            tayX0 = std::atof(argv[++i]);
+            tayN = std::atoi(argv[++i]);
             continue;
         }
         if (std::strcmp(argv[i], "--bdf") == 0 && i + 3 < argc)
@@ -930,7 +962,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -1238,6 +1270,54 @@ int main(int argc, char **argv)
             return 0;
         }
 
+        if (limitMode || taylorMode)
+        {
+            math::Expression le;
+            std::string lerr;
+            if (!le.compile(expr, true, nullptr, lerr))
+            {
+                const std::string msg = "compile: " + lerr;
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(msg).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", msg.c_str());
+                return 1;
+            }
+            limits::Trace t = taylorMode
+                ? limits::taylorAt(le, tayX0, tayN)
+                : limits::limitAt(le, limA, limInf);
+            if (!t.ok)
+            {
+                if (g_json)
+                    std::printf("{\"ok\":false,\"input\":\"%s\",\"error\":\"%s\"}\n",
+                                jsonEscape(expr).c_str(), jsonEscape(t.error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", t.error.c_str());
+                return 1;
+            }
+            if (g_json)
+            {
+                std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"%s\",",
+                            jsonEscape(expr).c_str(),
+                            taylorMode ? "taylor" : "limit");
+                std::printf("\"result\":\"%s\",\"resultTex\":\"%s\",\"steps\":[",
+                            jsonEscape(t.result).c_str(),
+                            jsonEscape(t.resultTex).c_str());
+                for (size_t s = 0; s < t.steps.size(); ++s)
+                    std::printf("%s{\"text\":\"%s\",\"latex\":\"%s\"}",
+                                s ? "," : "", jsonEscape(t.steps[s].text).c_str(),
+                                jsonEscape(t.steps[s].latex).c_str());
+                std::printf("]}\n");
+            }
+            else
+            {
+                for (const auto &st : t.steps)
+                    std::printf("%s\n", st.text.c_str());
+                std::printf("%s\n", t.result.c_str());
+            }
+            return 0;
+        }
         if (factorMode)
         {
             std::vector<double> cf;

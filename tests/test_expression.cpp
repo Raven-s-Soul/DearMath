@@ -4,6 +4,7 @@
 #include "../src/expression.h"
 #include "../src/poly.h"
 #include "../src/numth.h"
+#include "../src/limitscan.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1133,6 +1134,52 @@ int main()
             std::printf("ok    sqrtt(3) -> did you mean 'sqrt'\n");
     }
 
+    // limitscan: numeric limits and Taylor traces.
+    {
+        auto checkLimit = [&](const char *src, bool isT, double a, int n,
+                              const char *want, const char *name)
+        {
+            math::Expression e;
+            std::string err;
+            if (!e.compile(src, true, err))
+            {
+                std::printf("FAIL  limits compile %s: %s\n", src, err.c_str());
+                ++failures;
+                return;
+            }
+            limits::Trace t = isT ? limits::taylorAt(e, a, n)
+                                  : limits::limitAt(e, a, false);
+            if (!t.ok || t.result.find(want) == std::string::npos)
+            {
+                std::printf("FAIL  %s -> ok=%d got '%s'\n", name,
+                            static_cast<int>(t.ok), t.result.c_str());
+                ++failures;
+            }
+            else
+                std::printf("ok    %s\n", name);
+        };
+        checkLimit("sin(x)/x", false, 0.0, 0, "L = 1", "limit sin(x)/x = 1");
+        checkLimit("(x^2-4)/(x-2)", false, 2.0, 0, "L = 4", "limit removable");
+        checkLimit("1/x", false, 0.0, 0, "infinity (unsigned)", "limit 1/x signs");
+        checkLimit("sin(x)", true, 0.0, 5, "x - 0.1666666667x^3", "taylor sin 5");
+        checkLimit("x^3-2x+1", true, 1.0, 3,
+                   "(x - 1) + 3(x - 1)^2 + (x - 1)^3", "taylor cubic exact");
+        math::Expression eGuard;
+        std::string errGuard;
+        if (!eGuard.compile("sin(x)", true, errGuard))
+            ++failures;
+        else
+        {
+            limits::Trace tGuard = limits::taylorAt(eGuard, 0.0, 30);
+            if (tGuard.ok)
+            {
+                std::printf("FAIL  taylor degree guard\n");
+                ++failures;
+            }
+            else
+                std::printf("ok    taylor degree guard\n");
+        }
+    }
     failures = polyTests(failures);
     if (failures == 0)
     {

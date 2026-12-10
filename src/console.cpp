@@ -7,6 +7,7 @@
 #include "expression.h"
 #include "poly.h"
 #include "numth.h"
+#include "limitscan.h"
 
 #include <algorithm>
 #include <fstream>
@@ -293,6 +294,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":steps <f>       evaluation trace, one line per rule \n", colInfo);
         logger.log(out + ":diffsteps <f>   derivative, one rule per step \n", colInfo);
         logger.log(out + ":solvesteps <f> a b   bisection, one line per iteration \n", colInfo);
+        logger.log(out + ":limit <f> a|inf    numeric two-sided limit probe \n", colInfo);
+        logger.log(out + ":taylor <f> x0 n    Peano Taylor polynomial with derivative table \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
         colInfo);        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
@@ -971,6 +974,84 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    // Limit and Taylor (Peano) commands: :limit <f> a|inf, :taylor <f> x0 n.
+    if (cmd == ":limit" || cmd == ":taylor")
+    {
+        std::string rest = trim(input.substr(cmd.size()));
+        std::string expr;
+        limits::Trace t;
+        if (cmd == ":limit")
+        {
+            std::string low = rest;
+            for (auto &ch : low)
+                ch = (char)std::tolower((unsigned char)ch);
+            double a = 0.0;
+            bool atInf = false;
+            if (low.size() >= 5 && low.compare(low.size() - 5, 5, " -inf") == 0)
+            {
+                expr = trim(rest.substr(0, rest.size() - 5));
+                atInf = true;
+                a = -1.0;
+            }
+            else if (low.size() >= 4 &&
+                     (low.compare(low.size() - 4, 4, " inf") == 0 ||
+                      low.compare(low.size() - 4, 4, " +inf") == 0))
+            {
+                expr = trim(rest.substr(0, rest.size() - 4));
+                atInf = true;
+                a = 1.0;
+            }
+            else
+            {
+                std::vector<double> p;
+                if (!splitTrailingNumbers(rest, 1, expr, p))
+                {
+                    out += ":limit <expr(x)> <a | inf | -inf> \n";
+                    logger.log(out, colError);
+                    return;
+                }
+                a = p[0];
+            }
+            math::Expression e;
+            std::string err;
+            if (!e.compile(expr, true, err))
+            {
+                out += "compile: " + err + " \n";
+                logger.log(out, colError);
+                return;
+            }
+            t = limits::limitAt(e, a, atInf);
+        }
+        else
+        {
+            std::vector<double> p;
+            if (!splitTrailingNumbers(rest, 2, expr, p))
+            {
+                out += ":taylor <expr(x)> <x0> <degree> \n";
+                logger.log(out, colError);
+                return;
+            }
+            math::Expression e;
+            std::string err;
+            if (!e.compile(expr, true, err))
+            {
+                out += "compile: " + err + " \n";
+                logger.log(out, colError);
+                return;
+            }
+            t = limits::taylorAt(e, p[0], (int)p[1]);
+        }
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     // Analysis commands: root, integral, derivative, ODE.
     if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
         cmd == ":ode45" || cmd == ":bdf")
@@ -1256,7 +1337,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

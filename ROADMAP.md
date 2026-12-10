@@ -240,10 +240,16 @@ machinery) are hidden unless they are the whole expression.
   Verified against hand-computed values (gcd 1071/462=21, CRT x≡23 mod 105,
   6x≡8 mod 14 → x=6,13, 360=2^3·3^2·5, C(10,3)=120, (x+y)^4) +
   MicroTeX renders \binom \dfrac \pmod \equiv. ctest cli_nt cli_crt.
+  ✔ NEW MODULE src/limitscan: :limit <f> <a|inf|-inf> two-sided numeric
+  limit probe (one-sided trend for ±∞, snap tiny values to 0, honest
+  "does NOT exist" when sides differ) and :taylor <f> <x0> <n> Peano
+  polynomial via successive symbolic differentiation with the c_k =
+  f^(k)(x0)/k! table. CLI --limit/--taylor (kind limit/taylor). MicroTeX
+  renders \lim_{x \to 0} \frac{\sin x}{x} = 1 and P_5(x) = ... + o(x^5)
+  (vision-verified PNGs). ctest cli_limit cli_taylor + 6 unit asserts.
   ✘ Course parity (from Analisi-Matematica-I / Geometria-e-Combinatoria):
-  :limit (one-sided, notable limits), :taylor (Peano), series convergence
-  tests (ratio/root/Leibniz); :eigen + diagonalization, Gram-Schmidt,
-  Rouché-Capelli classification.
+  series convergence tests (ratio/root/Leibniz); :eigen + diagonalization,
+  Gram-Schmidt, Rouché-Capelli classification.
   ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
   JSON (kind "points", discontinuities as null) — graph data for AI consumers
   without a screen. ctest cli_points.
