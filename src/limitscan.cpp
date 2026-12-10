@@ -142,9 +142,12 @@ Trace taylorAt(const math::Expression &e, double x0, int n)
         if (k > 0)
         {
             std::string err;
-            std::unique_ptr<math::Expression> nxt(new math::Expression(
-                k == 1 ? e.differentiate(err)
-                       : cur->differentiate(err)));
+            // Two branches, no ternary: MSVC would otherwise move the
+            // move-only Expression and demand the incomplete Node type.
+            // 'new + prvalue' keeps C++17 guaranteed elision.
+            std::unique_ptr<math::Expression> nxt(
+                k == 1 ? new math::Expression(e.differentiate(err))
+                       : new math::Expression(cur->differentiate(err)));
             if (!err.empty() || !nxt->isValid())
             {
                 T.error = "differentiation failed at order " +

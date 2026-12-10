@@ -84,7 +84,7 @@ std::vector<double> charPoly(const math::Matrix &a)
     return coef; // coef[k] * lambda^k
 }
 
-std::string polyTex(const std::vector<double> &c)
+std::string polyTex(const std::vector<double> &c, bool tex)
 {
     const int n = int(c.size()) - 1;
     std::string s;
@@ -104,9 +104,10 @@ std::string polyTex(const std::vector<double> &c)
         if (k == 0)
             s += num;
         else if (k == 1)
-            s += num + "\u03bb";
+            s += num + (tex ? "\\lambda" : "lambda");
         else
-            s += num + "\u03bb^{" + std::to_string(k) + "}";
+            s += num + (tex ? "\\lambda^{" + std::to_string(k) + "}"
+                                     : "lambda^" + std::to_string(k));
     }
     return s.empty() ? "0" : s;
 }
@@ -131,7 +132,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
         {
             const double r = -c[0] / c[1];
             roots.push_back(r);
-            steps.push_back({ "degree 1: \u03bb = " + D(r),
+            steps.push_back({ "degree 1: lambda = " + D(r),
                                 "\lambda = " + D(r) });
             break;
         }
@@ -151,7 +152,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
             if (sq > 1e-9)
                 roots.push_back((-B - sq) / (2 * A));
             steps.push_back({ "degree 2: disc = " + D(disc) +
-                            ", \u03bb = (" + D(-B) + " \u00b1 " + D(sq) +
+                            ", lambda = (" + D(-B) + " +/- " + D(sq) +
                             ") / " + D(2 * A),
                             "\Delta = " + D(disc) + ",\; \lambda = \dfrac{" +
                             D(-B) + " \pm " + D(sq) + "}{2A}" });
@@ -193,7 +194,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
                     if (std::fabs(val) < 1e-7)
                     {
                         roots.push_back(double(cand));
-                        steps.push_back({ "root test: \u03bb = " + D(double(cand)) +
+                        steps.push_back({ "root test: lambda = " + D(double(cand)) +
                                         " -> deflate (Ruffini)",
                                         "\lambda = " + D(double(cand)) });
                         // deflate
@@ -221,7 +222,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
         if (p0 == 0)
         {
             roots.push_back(0.0);
-            steps.push_back({ "\u03bb = 0 is a root; deflate", "\lambda = 0" });
+            steps.push_back({ "lambda = 0 is a root; deflate", "\lambda = 0" });
             c.erase(c.begin());
             found = true;
         }
@@ -255,8 +256,8 @@ Trace eigenSteps(const math::Matrix &a)
     }
     const int n = a.rows;
     std::vector<double> c = charPoly(a);
-    T.steps.push_back({ "det(A - \u03bbI) = " + polyTex(c),
-                        "p(\\lambda) = " + polyTex(c) });
+    T.steps.push_back({ "det(A - lambda I) = " + polyTex(c, false),
+                        "p(\\lambda) = " + polyTex(c, true) });
     std::vector<double> roots;
     realRoots(c, roots, T.steps);
     if (roots.empty())
@@ -307,7 +308,7 @@ Trace eigenSteps(const math::Matrix &a)
             }
         if (n - rank > 0)
             T.steps.push_back(
-                { "\u03bb = " + D(lam) + ": rref(A - \u03bbI) has rank " +
+                { "lambda = " + D(lam) + ": rref(A - lambda I) has rank " +
                       std::to_string(rank) + " -> " +
                       std::to_string(n - rank) + " eigenvector(s); e.g. " +
                       vecTex(basis.back()),
@@ -316,7 +317,7 @@ Trace eigenSteps(const math::Matrix &a)
                       std::to_string(rank) });
         else
             T.steps.push_back(
-                { "\u03bb = " + D(lam) + ": rref(A - \u03bbI) has rank " +
+                { "lambda = " + D(lam) + ": rref(A - lambda I) has rank " +
                       std::to_string(rank),
                   "\\lambda = " + D(lam) +
                       ":\\; \\mathrm{rank}(A - \\lambda I) = " +
