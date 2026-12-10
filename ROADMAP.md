@@ -292,8 +292,9 @@ form; Notebook inks them automatically) plus [plot] to draw the integrand/f.
   the cost ($2.73 vs $0.06/run); Windows is covered by the local MSVC gate
   (VS BuildTools, build-msvc/ — run before every push instead). Full sweeps
   stay available via workflow_dispatch + the commented matrix in main.yaml.
-- ✘ Split expression engine into its own static lib target shared by app + tests
-  (currently both compile the .cpp directly).
+- ✔ Engine split: `dearmath_engine` STATIC lib (expression, matrix, calculus,
+  poly, plotpng, texmath; PUBLIC-links microtex) shared by GUI + CLI + tests;
+  embeddable by external consumers (AI backends).
 - ✘ CI artifact upload of built binaries per OS.
 - ✔ imgui.ini kept OUT of version control (in .gitignore, untracked; verified).
 

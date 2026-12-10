@@ -82,6 +82,24 @@ file(GLOB DEARMATH_TEX_FONTS
     "${PROJECT_SOURCE_DIR}/external/microtex/res/tex-gyre/texgyredejavu-math.*")
 file(COPY ${DEARMATH_TEX_FONTS} DESTINATION ${PROJECT_BINARY_DIR}/fonts)
 
+# !Engine: the UI-free math core as its own static lib, shared by the
+# GUI, the CLI and the unit tests (and embeddable by external consumers).
+add_library(dearmath_engine STATIC
+    src/expression.cpp
+    src/expression.h
+    src/matrix.cpp
+    src/matrix.h
+    src/calculus.cpp
+    src/calculus.h
+    src/poly.cpp
+    src/poly.h
+    src/plotpng.cpp
+    src/plotpng.h
+    src/texmath.cpp
+    src/texmath.h
+)
+target_link_libraries(dearmath_engine PUBLIC microtex)
+
 # !Build (GUI only)
 if(DEARMATH_BUILD_GUI)
     add_subdirectory(src)
@@ -90,25 +108,16 @@ endif()
 # !CLI: same engine as the GUI, no ImGui/GLFW/OpenGL dependency
 add_executable(DearMathCLI
     cli/main_cli.cpp
-    src/expression.cpp
-    src/matrix.cpp
-    src/calculus.cpp
-    src/poly.cpp
-    src/plotpng.cpp
-    src/texmath.cpp
     daemon/client.cpp
 )
-target_link_libraries(DearMathCLI PRIVATE microtex)
+target_link_libraries(DearMathCLI PRIVATE dearmath_engine)
 
 # !Tests (expression engine is UI-free, so it can be unit-tested headless)
 enable_testing()
 add_executable(test_expression
     tests/test_expression.cpp
-    src/expression.cpp
-    src/matrix.cpp
-    src/calculus.cpp
-    src/poly.cpp
 )
+target_link_libraries(test_expression PRIVATE dearmath_engine)
 add_test(NAME expression COMMAND test_expression)
 add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
 add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")

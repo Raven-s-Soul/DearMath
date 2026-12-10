@@ -8,20 +8,8 @@ add_executable(${PROJECT_NAME}
     console.h
     graph.cpp
     graph.h
-    expression.cpp
-    expression.h
-    matrix.cpp
-    matrix.h
-    calculus.cpp
-    calculus.h
-    poly.cpp
-    poly.h
     logger.cpp
     logger.h
-    plotpng.cpp
-    plotpng.h
-    texmath.cpp
-    texmath.h
     vars.h
     variables.cpp
     variables.h
@@ -81,3 +69,4 @@ if(WIN32)
 endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE microtex)
+target_link_libraries(${PROJECT_NAME} PRIVATE dearmath_engine)
