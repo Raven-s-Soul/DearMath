@@ -299,7 +299,9 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":limit <f> a|inf    numeric two-sided limit probe \n", colInfo);
         logger.log(out + ":taylor <f> x0 n    Peano Taylor polynomial with derivative table \n", colInfo);
         logger.log(out + ":taylorerr <f> x0 n x   Lagrange remainder bound vs actual error \n", colInfo);
-        logger.log(out + ":powseries <c_n> [x0]  radius of convergence + endpoint verdicts \n", colInfo);
+        logger.log(out + ":powseries <c_n> [x0]  radius of convergence + endpoint verdicts \n");
+        logger.log(out +
+        ":taylorseries <f> [x0]  Taylor series of f: polynomial, radius, endpoints \n", colInfo);
         logger.log(out + ":eig <A> | :gs <vectors> | :rc <A|b>   eigen, Gram-Schmidt, Rouche-Capelli \n", colInfo);
         logger.log(out + ":series <f(n)>   ratio/root/Leibniz/p tests with sum estimate \n", colInfo);
         logger.log(out + ":cross <u> <v> | :proj <u> <v> | :angle <u> <v> | :dep <vectors> \n", colInfo);
@@ -1071,7 +1073,8 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         return;
     }
     // Limit and Taylor (Peano) commands: :limit <f> a|inf, :taylor <f> x0 n.
-    if (cmd == ":limit" || cmd == ":taylor" || cmd == ":taylorerr" || cmd == ":powseries")
+    if (cmd == ":limit" || cmd == ":taylor" || cmd == ":taylorerr" ||
+        cmd == ":powseries" || cmd == ":taylorseries")
     {
         std::string rest = trim(input.substr(cmd.size()));
         std::string expr;
@@ -1126,6 +1129,25 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
             if (splitTrailingNumbers(rest, 1, expr, p))
                 px0 = p[0];
             t = series::radiusSteps(expr, px0);
+            for (const auto &st : t.steps)
+                logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+            if (!t.ok)
+            {
+                out += t.error + " \n";
+                logger.log(out, colError);
+                return;
+            }
+            logger.logMath(t.result + " ", t.resultTex, input, colResult);
+            return;
+        }
+        else if (cmd == ":taylorseries")
+        {
+            std::vector<double> p;
+            double px0 = 0.0;
+            expr = rest;
+            if (splitTrailingNumbers(rest, 1, expr, p))
+                px0 = p[0];
+            t = series::taylorSeriesSteps(expr, px0);
             for (const auto &st : t.steps)
                 logger.logMath(st.text + " ", st.latex, std::string(), colResult);
             if (!t.ok)
@@ -1455,7 +1477,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

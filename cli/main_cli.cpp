@@ -631,6 +631,8 @@ int main(int argc, char **argv)
     double teX0 = 0.0; int teN = 0; double teX = 0.0;
     bool powMode = false;            // --powseries <x0> <expr>: radius of convergence
     double powX0 = 0.0;
+    bool tsMode = false;             // --taylorseries <x0> <expr>: Taylor as power series
+    double tsX0 = 0.0;
     double limA = 0.0;
     bool limInf = false;
     double tayX0 = 0.0;
@@ -787,6 +789,12 @@ int main(int argc, char **argv)
         {
             powMode = true;
             powX0 = std::atof(argv[++i]);
+            continue;
+        }
+        if (std::strcmp(argv[i], "--taylorseries") == 0 && i + 1 < argc)
+        {
+            tsMode = true;
+            tsX0 = std::atof(argv[++i]);
             continue;
         }
         if (std::strcmp(argv[i], "--bdf") == 0 && i + 3 < argc)
@@ -1121,7 +1129,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --taylorseries <x0> <expr> (Taylor series of f as power series: chain, radius, endpoints; kind taylorseries)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
@@ -1429,7 +1437,7 @@ int main(int argc, char **argv)
             return 0;
         }
 
-        if (limitMode || taylorMode || teMode || powMode)
+        if (limitMode || taylorMode || teMode || powMode || tsMode)
         {
             math::Expression le;
             std::string lerr;
@@ -1450,6 +1458,8 @@ int main(int argc, char **argv)
                 t = limits::taylorErrAt(le, teX0, teN, teX);
             else if (powMode)
                 t = series::radiusSteps(expr, powX0);
+            else if (tsMode)
+                t = series::taylorSeriesSteps(expr, tsX0);
             else
                 t = limits::limitAt(le, limA, limInf);
             if (!t.ok)
@@ -1467,7 +1477,8 @@ int main(int argc, char **argv)
                             jsonEscape(expr).c_str(),
                             taylorMode ? "taylor"
                             : limitMode ? "limit"
-                            : teMode ? "taylorerr" : "powseries");
+                            : teMode ? "taylorerr"
+                            : tsMode ? "taylorseries" : "powseries");
                 std::printf("\"result\":\"%s\",\"resultTex\":\"%s\",\"steps\":[",
                             jsonEscape(t.result).c_str(),
                             jsonEscape(t.resultTex).c_str());

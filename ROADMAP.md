@@ -278,6 +278,23 @@ machinery) are hidden unless they are the whole expression.
   lowered ratio-test zero guards (1e-15 skipped legitimate tiny geometric
   coefficients -> ratio L taken from the TAIL of the ratio sequence, head
   only for trend detection) and fact overflow returns inf not nan.
+  ✔ ALSO DONE same batch: :taylorseries/--taylorseries <x0> <f> - Taylor
+  SERIES of f (not just the polynomial): derivative chain to order 8 (the
+  tree roughly doubles per order: 0.4s at 8, ~400s at 12 - capped), prints
+  c_k = f^(k)(x0)/k! polynomial, then radius analysis with an honest
+  priority: factorial-like shrinking -> R = infinity; singularity scan
+  (coarse x1.05 + 60-step bisection; pole = domain error OR sign flip of
+  huge values, so exp growing to 1e12 is NOT a singularity) -> R =
+  distance; parity-sparse chains -> root test on surviving coefficients
+  (with a note that complex singularities also limit R). Coefficient
+  ratio/root tests are gated by reliability (short windows show ratios
+  climbing toward 1: harmonic family would 'converge' - the gate defers
+  to the scan). seriesStepsSeq: p-fit upgraded to log-log regression
+  (robust on short endpoint chains), term test on non-zero window max
+  (parity chains have a[N]=0), root skipped while ratios rise. Endpoint
+  verdicts run seriesStepsSeq on c_k*(x0+-R)^k directly (no string
+  round-trip). ln(x)@1: R=1 (distance), x=2 Leibniz conditional, x=0
+  harmonic diverges - textbook-exact. ctest cli_taylorseries_inf/_ln.
   Design as agreed 2026-12-10:
   - src/series.{h,cpp}: Trace seriesSteps(exprSource) - x plays n, sample
     a_n at integers 1..400. Order of tests a student uses: term test

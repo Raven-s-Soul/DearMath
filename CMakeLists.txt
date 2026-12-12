@@ -153,6 +153,10 @@ set_tests_properties(cli_powseries PROPERTIES
 add_test(NAME cli_powseries_inf COMMAND DearMathCLI --powseries 0 "1/fact(x)")
 set_tests_properties(cli_powseries_inf PROPERTIES
     PASS_REGULAR_EXPRESSION "R = infinity")
+add_test(NAME cli_taylorseries_inf COMMAND DearMathCLI --taylorseries 0 exp(x))
+set_tests_properties(cli_taylorseries_inf PROPERTIES PASS_REGULAR_EXPRESSION "R = infinity")
+add_test(NAME cli_taylorseries_ln COMMAND DearMathCLI --taylorseries 1 "ln(x)")
+set_tests_properties(cli_taylorseries_ln PROPERTIES PASS_REGULAR_EXPRESSION "at x = 0: diverges")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")

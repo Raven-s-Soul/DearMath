@@ -1228,6 +1228,10 @@ int main()
         want(series::radiusSteps("1/(x*2^x)", 0.0), "R = 2", "radius 1/(n2^n)");
         want(series::radiusSteps("1/fact(x)", 0.0), "infinity", "radius 1/n!");
         want(series::radiusSteps("fact(x)", 0.0), "R = 0", "radius n!");
+        want(series::taylorSeriesSteps("exp(x)", 0.0), "R = infinity", "taylorseries exp inf");
+        want(series::taylorSeriesSteps("ln(x)", 1.0), "R = 1", "taylorseries ln R=1");
+        want(series::taylorSeriesSteps("ln(x)", 1.0), "at x = 0: diverges", "taylorseries ln end");
+        want(series::taylorSeriesSteps("1/(2-x)", 0.0), "R = 2", "taylorseries 1/(2-x)");
         {
             math::Expression ex;
             std::string e2;
