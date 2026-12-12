@@ -101,6 +101,8 @@ add_library(dearmath_engine STATIC
     src/eigen.h
     src/series.cpp
     src/series.h
+    src/fcnstudy.cpp
+    src/fcnstudy.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -157,6 +159,10 @@ add_test(NAME cli_taylorseries_inf COMMAND DearMathCLI --taylorseries 0 exp(x))
 set_tests_properties(cli_taylorseries_inf PROPERTIES PASS_REGULAR_EXPRESSION "R = infinity")
 add_test(NAME cli_taylorseries_ln COMMAND DearMathCLI --taylorseries 1 "ln(x)")
 set_tests_properties(cli_taylorseries_ln PROPERTIES PASS_REGULAR_EXPRESSION "at x = 0: diverges")
+add_test(NAME cli_study_poly COMMAND DearMathCLI --study "x^2-4")
+set_tests_properties(cli_study_poly PROPERTIES PASS_REGULAR_EXPRESSION "local min \\(0, -4\\)")
+add_test(NAME cli_study_rat COMMAND DearMathCLI --study "1/(x-1)")
+set_tests_properties(cli_study_rat PROPERTIES PASS_REGULAR_EXPRESSION "vertical asymptote x = 1")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")

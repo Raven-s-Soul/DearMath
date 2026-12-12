@@ -295,6 +295,19 @@ machinery) are hidden unless they are the whole expression.
   verdicts run seriesStepsSeq on c_k*(x0+-R)^k directly (no string
   round-trip). ln(x)@1: R=1 (distance), x=2 Leibniz conditional, x=0
   harmonic diverges - textbook-exact. ctest cli_taylorseries_inf/_ln.
+  ✔ ALSO DONE same batch: :study/--study <f> FULL FUNCTION STUDY (new module
+  src/fcnstudy.{h,cpp}): domain scan (poles = domain error or BILATERAL sign
+  flip of huge values; a pole exactly on a grid point was missed until the
+  check became left+right), boundary vs split-point classification (sqrt/ln
+  -> 'defined only above x = 0'), limits at every break point and +-inf
+  reusing limitAt, horizontal/oblique asymptotes (a=lim f/x, b=lim f-ax
+  sampled at 1e7/3e6 with settle check; vertical at |f(s+-0.001)|>1e3),
+  f' critical points by sign-change bisection + f''(x*) classification with
+  sign-change fallback, monotonicity/convexity sign tables, inflection
+  points, summary with correct inequalities (x > 0 not x != 0). x*exp(-x^2):
+  min/max at +-1/sqrt(2), 3 inflections, y=0 both sides - textbook-exact.
+  ctest cli_study_poly/_rat (note: PASS_REGULAR_EXPRESSION needs DOUBLED
+  backslashes for literal \( in the file - CMake eats one).
   Design as agreed 2026-12-10:
   - src/series.{h,cpp}: Trace seriesSteps(exprSource) - x plays n, sample
     a_n at integers 1..400. Order of tests a student uses: term test

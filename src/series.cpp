@@ -666,17 +666,20 @@ Trace taylorSeriesSteps(const std::string &fSrc, double x0)
         {
             bool ok = false;
             const double v = f.evaluate(s, ok);
-            if (!ok || std::isnan(v))
+            if (!ok || std::isnan(v) || !std::isfinite(v))
                 return true;
             if (std::fabs(v) < 1e6)
                 return false;
-            // huge but finite: a pole flips sign across the point; an
+            // huge but finite: a pole flips sign ACROSS the point; an
             // entire function (exp) just grows - growth is not a singularity
-            bool ok2 = false;
-            const double w = f.evaluate(s + 1e-4, ok2);
-            if (!ok2 || std::isnan(w))
+            bool ol = false, orr = false;
+            const double vl = f.evaluate(s - 1e-4, ol);
+            const double vr = f.evaluate(s + 1e-4, orr);
+            if (!ol || !orr || std::isnan(vl) || std::isnan(vr))
                 return true;
-            return (v > 0.0) != (w > 0.0);
+            if (std::fabs(vl) > 1e4 && std::fabs(vr) > 1e4)
+                return (vl > 0.0) != (vr > 0.0);
+            return (v > 0.0) != (vr > 0.0);
         };
         double lo = 0.0, hi = -1.0;
         for (double r = 0.02; r <= 30.0; r *= 1.05)
