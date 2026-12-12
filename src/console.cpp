@@ -9,6 +9,7 @@
 #include "numth.h"
 #include "limitscan.h"
 #include "eigen.h"
+#include "series.h"
 
 #include <algorithm>
 #include <fstream>
@@ -298,6 +299,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":limit <f> a|inf    numeric two-sided limit probe \n", colInfo);
         logger.log(out + ":taylor <f> x0 n    Peano Taylor polynomial with derivative table \n", colInfo);
         logger.log(out + ":eig <A> | :gs <vectors> | :rc <A|b>   eigen, Gram-Schmidt, Rouche-Capelli \n", colInfo);
+        logger.log(out + ":series <f(n)>   ratio/root/Leibniz/p tests with sum estimate \n", colInfo);
+        logger.log(out + ":cross <u> <v> | :proj <u> <v> | :angle <u> <v> | :dep <vectors> \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
         colInfo);        logger.log(out + ":save <file> / :load <file>   store/restore session variables \n", colInfo);
@@ -976,6 +979,69 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    // Series convergence + Euclidean-space methods.
+    if (cmd == ":series")
+    {
+        series::Trace t = series::seriesSteps(trim(input.substr(cmd.size())));
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
+    if (cmd == ":cross" || cmd == ":proj" || cmd == ":angle" || cmd == ":dep")
+    {
+        std::string rest = trim(input.substr(cmd.size()));
+        eigen::Trace t;
+        if (cmd == ":dep")
+        {
+            math::MatResult mr = math::matEval(rest, vars.matrices());
+            if (!mr.ok || !mr.isMatrix)
+            {
+                out += ":dep <rows=vectors>   e.g. :dep [1,2;2,4] \n";
+                logger.log(out, colError);
+                return;
+            }
+            t = eigen::depSteps(mr.matrix);
+        }
+        else
+        {
+            std::string lhs, rhs;
+            if (!eigen::splitTwoLiterals(rest, lhs, rhs))
+            {
+                out += "need two vectors: " + cmd +
+                       " [a1,a2,a3] [b1,b2,b3] \n";
+                logger.log(out, colError);
+                return;
+            }
+            math::MatResult ma = math::matEval(lhs, vars.matrices());
+            math::MatResult mb = math::matEval(rhs, vars.matrices());
+            if (!ma.ok || !mb.ok || !ma.isMatrix || !mb.isMatrix)
+            {
+                out += "bad vector literal \n";
+                logger.log(out, colError);
+                return;
+            }
+            t = cmd == ":cross" ? eigen::crossSteps(ma.matrix, mb.matrix)
+                : cmd == ":proj" ? eigen::projSteps(ma.matrix, mb.matrix)
+                                 : eigen::angleSteps(ma.matrix, mb.matrix);
+        }
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     // Linear algebra homework methods: :eig <A>, :gs <rows=vectors>, :rc <A|b>.
     if (cmd == ":eig" || cmd == ":gs" || cmd == ":rc")
     {
@@ -1365,7 +1431,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":eig", ":gs", ":rc", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

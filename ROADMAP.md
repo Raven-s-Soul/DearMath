@@ -255,10 +255,17 @@ machinery) are hidden unless they are the whole expression.
   :rc Rouche-Capelli (rk(A) vs rk(A|b) vs n + unique/infinite/impossible
   + solution values). CLI --eig/--gs/--rc (kind eig/gs/rc). ctest
   cli_eig cli_rc assert content. µ0.0/0.0 replaced by std::nan (MSVC C2124).
-  ✘ Course parity (from Analisi-Matematica-I / Geometria-e-Combinatoria):
-  series convergence tests (ratio/root/Leibniz); :cross product in
-  Euclidean spaces (module 8), projections/distances.
-  Planned design (agreed 2026-12-10, NOT started):
+  ✔ Course parity COMPLETED (Analisi-Matematica-I + Geometria-e-Combinatoria):
+  series convergence tests (term/ratio/root/Leibniz/p-comparison + sum
+  estimate; GUI :series, CLI --series, ctest cli_series_conv/div) and
+  module-8 vector geometry (cross/proj/angle/dependence; GUI :cross/:proj/
+  :angle/:dep, CLI --cross <u> <v> etc, ctest cli_cross). ctest 24/24,
+  125 unit asserts. Pitfalls fixed: header named limits.h shadowed the
+  system header (renamed limitscan.*); ternary of move-only Expression
+  tripped MSVC C2027 (split into two new expressions); LaTeX string arms
+  repeatedly lost double backslashes via the writing tool -> recompile with
+  -Wall and grep 'unknown escape' after every patch of these files.
+  Design as agreed 2026-12-10:
   - src/series.{h,cpp}: Trace seriesSteps(exprSource) - x plays n, sample
     a_n at integers 1..400. Order of tests a student uses: term test
     (|a_400| not tending 0 -> diverges), ratio L=mean|a_{k+1}/a_k| (L<0.97
@@ -276,9 +283,9 @@ machinery) are hidden unless they are the whole expression.
     needs a top-level bracket-group splitter helper (nesting counter).
     CLI --cross <u> <v> etc with dedicated argv slots (not expr).
   - Keep plain-text trace ASCII-only (cp1252), LaTeX arms may use \\lambda.
-  Session state at writing: numth/limitscan/eigen modules done and green
-  (ctest 21/21 + 119 unit asserts, MSVC gate BUILD=0), local commits
-  c864bbe..fba3551 NOT pushed (push only when user says).
+  Session state at writing: numth/limitscan/eigen/series+euclid all green
+  (ctest 24/24 + 125 unit asserts); MSVC gate to re-run on this batch;
+  local commits NOT pushed (push only when user says).
   ✔ CLI --points [--samples n] [--range a b] <f(x)>: polyline samples as
   JSON (kind "points", discontinuities as null) — graph data for AI consumers
   without a screen. ctest cli_points.

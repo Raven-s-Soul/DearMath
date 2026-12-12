@@ -5,6 +5,8 @@
 #include "../src/poly.h"
 #include "../src/numth.h"
 #include "../src/limitscan.h"
+#include "../src/series.h"
+#include "../src/eigen.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1179,6 +1181,35 @@ int main()
             else
                 std::printf("ok    taylor degree guard\n");
         }
+    }
+    // series tests + euclidean methods.
+    {
+        auto want = [&](const limits::Trace &t, const char *frag,
+                        const char *name)
+        {
+            if (!t.ok || t.result.find(frag) == std::string::npos)
+            {
+                std::printf("FAIL  %s -> ok=%d got '%s'\n", name,
+                            static_cast<int>(t.ok), t.result.c_str());
+                ++failures;
+            }
+            else
+                std::printf("ok    %s\n", name);
+        };
+        want(series::seriesSteps("1/x^2"), "converges", "series 1/n^2 conv");
+        want(series::seriesSteps("1/x"), "diverges", "series harmonic div");
+        want(series::seriesSteps("0.5^x"), "converges", "series geometric");
+        math::Matrix ua, ub;
+        std::string perr;
+        if (!math::parseArrayLiteral("[1, 2, 3]", ua, perr) ||
+            !math::parseArrayLiteral("[4, 5, 6]", ub, perr))
+            ++failures;
+        want(eigen::crossSteps(ua, ub), "(-3, 6, -3)", "cross product");
+        math::Matrix dm;
+        if (math::parseArrayLiteral("[1, 2; 2, 4]", dm, perr))
+            want(eigen::depSteps(dm), "DEPENDENT", "dep detected");
+        if (math::parseArrayLiteral("[1, 0; 0, 1]", dm, perr))
+            want(eigen::depSteps(dm), "INDEPENDENT", "indep detected");
     }
     failures = polyTests(failures);
     if (failures == 0)

@@ -99,6 +99,8 @@ add_library(dearmath_engine STATIC
     src/limitscan.h
     src/eigen.cpp
     src/eigen.h
+    src/series.cpp
+    src/series.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -136,6 +138,15 @@ add_test(NAME cli_solvesteps COMMAND DearMathCLI --solvesteps "x^2-5x+6")
 add_test(NAME cli_factor COMMAND DearMathCLI --json --factor "x^4-5x^2+4")
 add_test(NAME cli_bdf COMMAND DearMathCLI --json --bdf 0 0 5 "-100*(y-cos(x))")
 add_test(NAME cli_points COMMAND DearMathCLI --json --points --samples 10 --range 0 1 "x^2")
+add_test(NAME cli_series_conv COMMAND DearMathCLI --series "1/x^2")
+set_tests_properties(cli_series_conv PROPERTIES
+    PASS_REGULAR_EXPRESSION "converges")
+add_test(NAME cli_series_div COMMAND DearMathCLI --series "1/x")
+set_tests_properties(cli_series_div PROPERTIES
+    PASS_REGULAR_EXPRESSION "diverges")
+add_test(NAME cli_cross COMMAND DearMathCLI --cross "[1, 2, 3]" "[4, 5, 6]")
+set_tests_properties(cli_cross PROPERTIES
+    PASS_REGULAR_EXPRESSION "\\(-3, 6, -3\\)")
 add_test(NAME cli_eig COMMAND DearMathCLI --eig "[2, 1; 1, 2]")
 set_tests_properties(cli_eig PROPERTIES
     PASS_REGULAR_EXPRESSION "eigenvalues: 1, 3")

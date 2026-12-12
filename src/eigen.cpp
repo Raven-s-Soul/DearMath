@@ -133,7 +133,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
             const double r = -c[0] / c[1];
             roots.push_back(r);
             steps.push_back({ "degree 1: lambda = " + D(r),
-                                "\lambda = " + D(r) });
+                                "\\lambda = " + D(r) });
             break;
         }
         if (deg == 2)
@@ -144,7 +144,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
             {
                 steps.push_back({ "degree 2: disc = " + D(disc) +
                                 " < 0 -> complex pair, no more real roots",
-                                "\Delta = " + D(disc) + " < 0" });
+                                "\\Delta = " + D(disc) + " < 0" });
                 break;
             }
             const double sq = std::sqrt(std::max(0.0, disc));
@@ -154,8 +154,8 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
             steps.push_back({ "degree 2: disc = " + D(disc) +
                             ", lambda = (" + D(-B) + " +/- " + D(sq) +
                             ") / " + D(2 * A),
-                            "\Delta = " + D(disc) + ",\; \lambda = \dfrac{" +
-                            D(-B) + " \pm " + D(sq) + "}{2A}" });
+                            "\\Delta = " + D(disc) + ",\\; \\lambda = \\dfrac{" +
+                            D(-B) + " \\pm " + D(sq) + "}{2A}" });
             break;
         }
         // rational root test on integer monic-ish polynomial
@@ -196,7 +196,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
                         roots.push_back(double(cand));
                         steps.push_back({ "root test: lambda = " + D(double(cand)) +
                                         " -> deflate (Ruffini)",
-                                        "\lambda = " + D(double(cand)) });
+                                        "\\lambda = " + D(double(cand)) });
                         // deflate
                         std::vector<double> q(c.size() - 1, 0.0);
                         double carry = c.back();
@@ -222,7 +222,7 @@ void realRoots(std::vector<double> c, std::vector<double> &roots,
         if (p0 == 0)
         {
             roots.push_back(0.0);
-            steps.push_back({ "lambda = 0 is a root; deflate", "\lambda = 0" });
+            steps.push_back({ "lambda = 0 is a root; deflate", "\\lambda = 0" });
             c.erase(c.begin());
             found = true;
         }
@@ -473,4 +473,187 @@ Trace roucheCapelliSteps(const math::Matrix &aug)
     return T;
 }
 
+
+namespace {
+
+std::vector<double> flat(const math::Matrix &m)
+{
+    return m.d;
+}
+
+double dotV(const std::vector<double> &a, const std::vector<double> &b)
+{
+    double s = 0.0;
+    for (size_t i = 0; i < a.size(); ++i)
+        s += a[i] * b[i];
+    return s;
+}
+
+double normV(const std::vector<double> &a)
+{
+    return std::sqrt(dotV(a, a));
+}
+
+} // namespace
+
+bool splitTwoLiterals(const std::string &text, std::string &lhs,
+                      std::string &rhs)
+{
+    std::vector<std::string> groups;
+    int depth = 0;
+    std::string cur;
+    for (char ch : text)
+    {
+        if (ch == '[')
+        {
+            ++depth;
+            cur += ch;
+        }
+        else if (ch == ']')
+        {
+            cur += ch;
+            if (--depth == 0)
+            {
+                groups.push_back(cur);
+                cur.clear();
+            }
+        }
+        else if (depth > 0)
+            cur += ch;
+    }
+    if (groups.size() != 2 || depth != 0)
+        return false;
+    lhs = groups[0];
+    rhs = groups[1];
+    return true;
+}
+
+Trace crossSteps(const math::Matrix &u, const math::Matrix &v)
+{
+    Trace T;
+    const std::vector<double> a = flat(u), b = flat(v);
+    if (a.size() != 3 || b.size() != 3)
+    {
+        T.error = "cross product needs two 3D vectors";
+        return T;
+    }
+    const std::vector<double> c = { a[1] * b[2] - a[2] * b[1],
+                                    a[2] * b[0] - a[0] * b[2],
+                                    a[0] * b[1] - a[1] * b[0] };
+    T.steps.push_back(
+        { "u x v = (u2*v3 - u3*v2, u3*v1 - u1*v3, u1*v2 - u2*v1)",
+          "u \\times v = (u_2 v_3 - u_3 v_2,\\; u_3 v_1 - u_1 v_3,\\; u_1 v_2 - u_2 v_1)" });
+    T.steps.push_back({ "= " + vecTex(c), "\vec{w} = " + vecTex(c) });
+    T.steps.push_back(
+        { "check: (u x v).u = " + D(dotV(c, a)) + ", (u x v).v = " +
+              D(dotV(c, b)) + " -> perpendicular to both",
+          "w \\cdot u = w \\cdot v = 0" });
+    const double area = normV(c);
+    T.steps.push_back(
+        { "|u x v| = " + D(area) + " = |u| |v| sin(theta) -> area of the "
+              "parallelogram",
+          "\\|u \\times v\\| = " + D(area) });
+    T.ok = true;
+    T.result = "u x v = " + vecTex(c);
+    T.resultTex = "u \\times v = " + vecTex(c);
+    return T;
+}
+
+Trace projSteps(const math::Matrix &u, const math::Matrix &v)
+{
+    Trace T;
+    const std::vector<double> a = flat(u), b = flat(v);
+    if (a.size() != b.size() || a.empty())
+    {
+        T.error = "vectors must have the same length";
+        return T;
+    }
+    const double aa = dotV(a, a);
+    if (aa < 1e-15)
+    {
+        T.error = "cannot project on the zero vector";
+        return T;
+    }
+    const double k = dotV(a, b) / aa;
+    std::vector<double> pr(a.size());
+    for (size_t i = 0; i < a.size(); ++i)
+        pr[i] = k * a[i];
+    T.steps.push_back(
+        { "proj_u v = (u.v / u.u) u,  u.v = " + D(dotV(a, b)) +
+              ",  u.u = " + D(aa) + "  ->  k = " + D(k),
+          "\\mathrm{proj}_u v = \\dfrac{u \\cdot v}{u \\cdot u}\\,u,\\; k = " +
+              D(k) });
+    T.steps.push_back({ "proj = " + vecTex(pr), "\\mathrm{proj} = " + vecTex(pr) });
+    std::vector<double> perp(b.size());
+    for (size_t i = 0; i < b.size(); ++i)
+        perp[i] = b[i] - pr[i];
+    T.steps.push_back(
+        { "v - proj = " + vecTex(perp) + ",  distance = " + D(normV(perp)),
+          "\\mathrm{dist} = " + D(normV(perp)) });
+    T.ok = true;
+    T.result = "proj_u v = " + vecTex(pr) + ", dist(v, line) = " +
+               D(normV(perp));
+    T.resultTex = "\\mathrm{proj}_u v = " + vecTex(pr);
+    return T;
+}
+
+Trace angleSteps(const math::Matrix &u, const math::Matrix &v)
+{
+    Trace T;
+    const std::vector<double> a = flat(u), b = flat(v);
+    if (a.size() != b.size() || a.empty())
+    {
+        T.error = "vectors must have the same length";
+        return T;
+    }
+    const double na = normV(a), nb = normV(b);
+    if (na < 1e-15 || nb < 1e-15)
+    {
+        T.error = "zero vector has no direction";
+        return T;
+    }
+    double cs = dotV(a, b) / (na * nb);
+    cs = std::max(-1.0, std::min(1.0, cs));
+    const double th = std::acos(cs) * 180.0 / 3.14159265358979323846;
+    T.steps.push_back(
+        { "cos(theta) = u.v / (|u| |v|) = " + D(dotV(a, b)) + " / (" +
+              D(na) + " * " + D(nb) + ") = " + D(cs),
+          "\\cos\\theta = \\dfrac{u \\cdot v}{\\|u\\|\\|v\\|} = " + D(cs) });
+    T.ok = true;
+    T.result = "theta = " + D(th) + " degrees";
+    T.resultTex = "\\theta = " + D(th) + "^{\\circ}";
+    return T;
+}
+
+Trace depSteps(const math::Matrix &rows)
+{
+    Trace T;
+    if (rows.empty())
+    {
+        T.error = "each row is one vector";
+        return T;
+    }
+    math::Matrix r;
+    int rank = 0;
+    std::string err;
+    if (!math::matRref(rows, r, rank, err))
+    {
+        T.error = err;
+        return T;
+    }
+    const int cnt = rows.rows;
+    T.steps.push_back(
+        { "rank of the matrix built from the vectors = " +
+              std::to_string(rank) + " vs " + std::to_string(cnt) +
+              " vectors",
+          "\\mathrm{rk} = " + std::to_string(rank) });
+    T.ok = true;
+    T.result = rank == cnt
+                   ? "vectors are LINEARLY INDEPENDENT (rank = count)"
+                   : "vectors are LINEARLY DEPENDENT: " +
+                         std::to_string(cnt - rank) +
+                         " dependence relation(s)";
+    T.resultTex = rank == cnt ? "\text{independent}" : "\text{dependent}";
+    return T;
+}
 } // namespace eigen
