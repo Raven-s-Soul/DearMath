@@ -28,6 +28,10 @@ Trace limitAt(const math::Expression &e, double a, bool atInfinity);
 // Taylor polynomial of degree n around x0 (Peano form), computed from
 // successive symbolic derivatives: c_k = f^(k)(x0) / k!.
 Trace taylorAt(const math::Expression &e, double x0, int n);
+// Lagrange remainder for the Taylor polynomial of degree n at x0,
+// evaluated at xt: samples f^(n+1) on [x0, xt] for the bound M and
+// compares the bound with the actual |f(xt) - P_n(xt)|.
+Trace taylorErrAt(const math::Expression &e, double x0, int n, double xt);
 
 } // namespace limits
 

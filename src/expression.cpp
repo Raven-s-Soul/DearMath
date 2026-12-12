@@ -52,6 +52,18 @@ namespace
 
 using UnaryFn = double (*)(double);
 
+static double factValue(double v)
+{
+    if (std::isnan(v) || v < 0.0 || std::floor(v) != v)
+        return std::nan("");
+    if (v > 170.0)
+        return INFINITY; // overflow, not invalid input
+    double r = 1.0;
+    for (int k = 2; k <= static_cast<int>(v); ++k)
+        r *= static_cast<double>(k);
+    return r;
+}
+
 const std::map<std::string, UnaryFn> &unaryFunctions()
 {
     // Unary '+' forces each capture-less lambda to a function pointer so the
@@ -88,6 +100,8 @@ const std::map<std::string, UnaryFn> &unaryFunctions()
         m.insert({"im", +[](double) { return 0.0; }});
         m.insert({"arg", +[](double v) { return v >= 0.0 ? 0.0 : 3.14159265358979323846; }});
         m.insert({"sec", +[](double v) { return 1.0 / std::cos(v); }});
+        m.insert({"fact", +[](double v) { return factValue(v); }});
+        m.insert({"factorial", +[](double v) { return factValue(v); }});
         m.insert({"csc", +[](double v) { return 1.0 / std::sin(v); }});
         m.insert({"cot", +[](double v) { return 1.0 / std::tan(v); }});
         return m;
@@ -776,7 +790,7 @@ std::unique_ptr<Node> mkNeg(std::unique_ptr<Node> a)
     if (a->kind == Node::Num)
         return mkNum(-a->num);
     if (a->kind == Node::Neg)
-        return a;
+        return std::move(a->lhs); // double negation cancels: -( -b ) = b
     auto n = std::make_unique<Node>();
     n->kind = Node::Neg;
     n->lhs = std::move(a);

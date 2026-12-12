@@ -212,4 +212,124 @@ Trace taylorAt(const math::Expression &e, double x0, int n)
     return T;
 }
 
+
+Trace taylorErrAt(const math::Expression &e, double x0, int n, double xt)
+{
+    Trace T;
+    if (n < 0 || n > 12)
+    {
+        T.error = "degree must be 0..12";
+        return T;
+    }
+    if (xt == x0)
+    {
+        T.error = "x must differ from x0 (error is 0 there)";
+        return T;
+    }
+    std::unique_ptr<math::Expression> cur;
+    std::vector<double> coef;
+    double fact = 1.0;
+    for (int k = 0; k <= n + 1; ++k)
+    {
+        if (k > 0)
+        {
+            std::string err;
+            std::unique_ptr<math::Expression> nxt(
+                k == 1 ? new math::Expression(e.differentiate(err))
+                       : new math::Expression(cur->differentiate(err)));
+            if (!err.empty() || !nxt->isValid())
+            {
+                T.error = "differentiation failed at order " +
+                          std::to_string(k) +
+                          (err.empty() ? "" : ": " + err);
+                return T;
+            }
+            fact *= k;  // fact = k! once k iterations done
+            cur = std::move(nxt);
+        }
+        if (k <= n)
+        {
+            const math::Expression &cf = k == 0 ? e : *cur;
+            bool ok = false;
+            const double v = cf.evaluate(x0, ok);
+            if (!ok || !std::isfinite(v))
+            {
+                T.error = "f^(" + std::to_string(k) + ")(x0) is undefined";
+                return T;
+            }
+            coef.push_back(v / fact);
+        }
+    }
+    // cur now holds f^(n+1), fact holds (n+1)!
+    const int pts = 201;
+    double mx = 0.0;
+    bool any = false, sing = false;
+    for (int i = 0; i < pts; ++i)
+    {
+        const double t = x0 + (xt - x0) * (double(i) / double(pts - 1));
+        bool ok = false;
+        const double v = cur->evaluate(t, ok);
+        if (!ok || std::isnan(v))
+        {
+            sing = true;
+            continue;
+        }
+        if (std::isinf(v))
+        {
+            sing = true;
+            mx = std::numeric_limits<double>::infinity();
+            continue;
+        }
+        any = true;
+        if (std::fabs(v) > mx)
+            mx = std::fabs(v);
+    }
+    if (!any)
+    {
+        T.error = "f^(n+1) is undefined on the whole interval between x0 and x";
+        return T;
+    }
+    T.steps.push_back(
+        { "f^(n+1)(t) sampled on the segment between x0 and x: max |f^(n+1)| = " +
+              D(mx) + " (201 points)",
+          "|f^{(" + std::to_string(n + 1) + ")}(t)| \\le M = " + D(mx) });
+    if (sing)
+        T.steps.push_back(
+            { "warning: f^(n+1) undefined at some sampled points "
+              "(singularity in the interval?) - bound uses finite samples only",
+              "\\text{singularity inside the interval?}" });
+
+    double P = 0.0, pw = 1.0;
+    for (double cv : coef)
+    {
+        P += cv * pw;
+        pw *= (xt - x0);
+    }
+    const double bound =
+        mx * std::pow(std::fabs(xt - x0), double(n + 1)) / fact;
+    T.steps.push_back(
+        { "Lagrange bound: |R_n| <= M*|x-x0|^(n+1)/(n+1)! = " + D(bound),
+          "|R_n| \\le M\\,\\dfrac{|x - x_0|^{" + std::to_string(n + 1) +
+              "}}{" + std::to_string(n + 1) + "!} = " + D(bound) });
+    bool okf = false;
+    const double fxt = e.evaluate(xt, okf);
+    std::string actualTex;
+    if (okf && std::isfinite(fxt))
+    {
+        const double actual = std::fabs(fxt - P);
+        T.steps.push_back(
+            { "actual: |f(x) - P_n(x)| = |" + D(fxt) + " - " + D(P) +
+                  "| = " + D(actual) +
+                  (actual <= bound * 1.000001 ? "  (within the bound)"
+                                              : "  (EXCEEDS bound: check)"),
+              "|f(x) - P_n(x)| = " + D(actual) });
+        actualTex = ", actual |R_n| = " + D(actual);
+    }
+    T.ok = true;
+    T.result = "at x = " + D(xt) + ": Lagrange error bound |R_" +
+               std::to_string(n) + "| <= " + D(bound) + actualTex;
+    T.resultTex = "|R_{" + std::to_string(n) + "}(" + D(xt) + ")| \\le " + D(bound);
+    return T;
+}
+
 } // namespace limits

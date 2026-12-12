@@ -1211,6 +1211,49 @@ int main()
         if (math::parseArrayLiteral("[1, 0; 0, 1]", dm, perr))
             want(eigen::depSteps(dm), "INDEPENDENT", "indep detected");
     }
+    // power series radius + Lagrange remainder + mkNeg double-negation fix.
+    {
+        auto want = [&](const limits::Trace &t, const char *frag,
+                        const char *name)
+        {
+            if (!t.ok || t.result.find(frag) == std::string::npos)
+            {
+                std::printf("FAIL  %s -> ok=%d got '%s'\n", name,
+                            static_cast<int>(t.ok), t.result.c_str());
+                ++failures;
+            }
+            else
+                std::printf("ok    %s\n", name);
+        };
+        want(series::radiusSteps("1/(x*2^x)", 0.0), "R = 2", "radius 1/(n2^n)");
+        want(series::radiusSteps("1/fact(x)", 0.0), "infinity", "radius 1/n!");
+        want(series::radiusSteps("fact(x)", 0.0), "R = 0", "radius n!");
+        {
+            math::Expression ex;
+            std::string e2;
+            if (!ex.compile("ln(x)", true, e2))
+                ++failures;
+            // 3rd derivative of ln is +2/x^3 (the mkNeg -( -b ) fix);
+            // bound 0.25 and actual 0.14018... must both show up.
+            want(limits::taylorErrAt(ex, 1.0, 3, 2.0), "0.25", "lagrange ln");
+            want(limits::taylorErrAt(ex, 1.0, 3, 2.0), "0.140", "lagrange ln actual");
+        }
+        {
+            math::Expression ex;
+            std::string e2;
+            if (!ex.compile("fact(5)", true, e2))
+                ++failures;
+            bool okf = false;
+            const double v = ex.evaluate(0.0, okf);
+            if (!okf || v != 120.0)
+            {
+                std::printf("FAIL  fact(5) = %g\n", v);
+                ++failures;
+            }
+            else
+                std::printf("ok    fact builtin\n");
+        }
+    }
     failures = polyTests(failures);
     if (failures == 0)
     {

@@ -147,6 +147,15 @@ set_tests_properties(cli_series_div PROPERTIES
 add_test(NAME cli_cross COMMAND DearMathCLI --cross "[1, 2, 3]" "[4, 5, 6]")
 set_tests_properties(cli_cross PROPERTIES
     PASS_REGULAR_EXPRESSION "\\(-3, 6, -3\\)")
+add_test(NAME cli_powseries COMMAND DearMathCLI --powseries 0 "1/(x*2^x)")
+set_tests_properties(cli_powseries PROPERTIES
+    PASS_REGULAR_EXPRESSION "R = 2")
+add_test(NAME cli_powseries_inf COMMAND DearMathCLI --powseries 0 "1/fact(x)")
+set_tests_properties(cli_powseries_inf PROPERTIES
+    PASS_REGULAR_EXPRESSION "R = infinity")
+add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
+set_tests_properties(cli_taylorerr PROPERTIES
+    PASS_REGULAR_EXPRESSION "Lagrange error bound")
 add_test(NAME cli_eig COMMAND DearMathCLI --eig "[2, 1; 1, 2]")
 set_tests_properties(cli_eig PROPERTIES
     PASS_REGULAR_EXPRESSION "eigenvalues: 1, 3")

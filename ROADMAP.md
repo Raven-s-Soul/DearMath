@@ -265,6 +265,19 @@ machinery) are hidden unless they are the whole expression.
   tripped MSVC C2027 (split into two new expressions); LaTeX string arms
   repeatedly lost double backslashes via the writing tool -> recompile with
   -Wall and grep 'unknown escape' after every patch of these files.
+  ✔ ALSO DONE same batch: fact(n)/factorial(n) added to the expression parser
+  (integer check, 170! limit, overflow -> inf); :powseries/--powseries <x0>
+  <c_n> power series RADIUS of convergence (coefficient ratio test with a
+  shrinking-window detector for factorial-like decay -> R = infinity, root
+  fallback, integer/half snapping, endpoint verdicts reusing seriesSteps at
+  x0+-R); :taylorerr/--taylorerr <x0> <n> <x> <f> Lagrange remainder bound
+  (M sampled over 201 points on the segment) cross-checked against the
+  actual |f-P_n|. ENGINE BUG FIXED (was corrupting every second derivative
+  of a quotient): mkNeg treated Neg(b) as a no-op instead of cancelling -
+  '-( -b )' must return b (ln taylor chain showed f''' = -2/x^3). Also
+  lowered ratio-test zero guards (1e-15 skipped legitimate tiny geometric
+  coefficients -> ratio L taken from the TAIL of the ratio sequence, head
+  only for trend detection) and fact overflow returns inf not nan.
   Design as agreed 2026-12-10:
   - src/series.{h,cpp}: Trace seriesSteps(exprSource) - x plays n, sample
     a_n at integers 1..400. Order of tests a student uses: term test
