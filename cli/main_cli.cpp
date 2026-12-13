@@ -1038,9 +1038,9 @@ int main(int argc, char **argv)
             auto parTok = [](const std::string &s) -> double
             {
                 if (s == "inf" || s == "+inf")
-                    return 1.0 / 0.0;
+                    return std::numeric_limits<double>::infinity();
                 if (s == "-inf")
-                    return -1.0 / 0.0;
+                    return -std::numeric_limits<double>::infinity();
                 return std::atof(s.c_str());
             };
             st2 = imp::improperSteps(serArg[2], parTok(serArg[0]), parTok(serArg[1]));

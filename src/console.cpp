@@ -14,6 +14,7 @@
 #include "improper.h"
 
 #include <algorithm>
+#include <limits>
 #include <fstream>
 #include <iomanip>
 #include <cctype>
@@ -1030,9 +1031,9 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         auto parTok = [](const std::string &s) -> double
         {
             if (s == "inf" || s == "+inf")
-                return 1.0 / 0.0;
+                return std::numeric_limits<double>::infinity();
             if (s == "-inf")
-                return -1.0 / 0.0;
+                return -std::numeric_limits<double>::infinity();
             return std::atof(s.c_str());
         };
         imp::Trace t = imp::improperSteps(trim(rest), parTok(ta), parTok(tb));

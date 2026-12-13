@@ -367,6 +367,9 @@ machinery) are hidden unless they are the whole expression.
   window never hits 1e8 - ln/sqrt at infinity were 'does not settle' (sin(x)
   stays correctly unsettled: not monotone). ln(ln(x)) honestly 'does not
   settle' (growth too slow for the window).
+  ✔ MSVC gate caught C2124 on the parTok '1.0 / 0.0' idiom in console.cpp and
+  main_cli.cpp (GCC folds it fine, MSVC refuses constant div-by-zero) ->
+  std::numeric_limits<double>::infinity(); gate re-run green pending.
 
 ### Multiple graphs
 - ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`
