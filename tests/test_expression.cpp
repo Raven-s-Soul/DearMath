@@ -7,6 +7,8 @@
 #include "../src/limitscan.h"
 #include "../src/series.h"
 #include "../src/eigen.h"
+#include "../src/fcnstudy.h"
+#include "../src/improper.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1232,6 +1234,16 @@ int main()
         want(series::taylorSeriesSteps("ln(x)", 1.0), "R = 1", "taylorseries ln R=1");
         want(series::taylorSeriesSteps("ln(x)", 1.0), "at x = 0: diverges", "taylorseries ln end");
         want(series::taylorSeriesSteps("1/(2-x)", 0.0), "R = 2", "taylorseries 1/(2-x)");
+        want(fcn::studySteps("x^2-4"), "local min (0, -4)", "study poly min");
+        want(fcn::studySteps("1/(x-1)"), "domain: x != 1", "study VA");
+        want(fcn::studySteps("x*exp(-x^2)"), "local max (0.7071067812, 0.4288819425)", "study max");
+        want(fcn::studySteps("sqrt(x)"), "domain: x > 0", "study sqrt domain");
+        want(imp::improperSteps("1/x^2", 1.0, std::numeric_limits<double>::infinity()),
+             "converges, value ~= 1", "imp conv");
+        want(imp::improperSteps("1/x", 1.0, std::numeric_limits<double>::infinity()),
+             "diverges", "imp harmonic div");
+        want(imp::improperSteps("1/sqrt(x)", 0.0, 1.0), "value ~= 2", "imp singular");
+        want(imp::improperSteps("1/(x-1)^2", 0.0, 2.0), "bad behaviour at 1", "imp split");
         {
             math::Expression ex;
             std::string e2;

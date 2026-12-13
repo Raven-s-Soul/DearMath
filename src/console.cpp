@@ -11,6 +11,7 @@
 #include "eigen.h"
 #include "series.h"
 #include "fcnstudy.h"
+#include "improper.h"
 
 #include <algorithm>
 #include <fstream>
@@ -306,7 +307,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":eig <A> | :gs <vectors> | :rc <A|b>   eigen, Gram-Schmidt, Rouche-Capelli \n", colInfo);
         logger.log(out + ":series <f(n)>   ratio/root/Leibniz/p tests with sum estimate \n");
         logger.log(out +
-        ":study <f(x)>   full function study: domain, asymptotes, extrema, convexity \n", colInfo);
+        ":study <f(x)>   full function study: domain, asymptotes, extrema, convexity \n"
+        ":improper <a> <b> <f(x)>   improper integral: split, cutoffs, p-test (a/b may be inf) \n", colInfo);
         logger.log(out + ":cross <u> <v> | :proj <u> <v> | :angle <u> <v> | :dep <vectors> \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
@@ -1015,6 +1017,36 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    if (cmd == ":improper")
+    {
+        std::istringstream is(trim(input.substr(cmd.size())));
+        std::string ta, tb, rest;
+        if (!(is >> ta >> tb) || !std::getline(is, rest) || trim(rest).empty())
+        {
+            out += ":improper <a> <b> <f(x)>   e.g. :improper 1 inf 1/x^2 \n";
+            logger.log(out, colError);
+            return;
+        }
+        auto parTok = [](const std::string &s) -> double
+        {
+            if (s == "inf" || s == "+inf")
+                return 1.0 / 0.0;
+            if (s == "-inf")
+                return -1.0 / 0.0;
+            return std::atof(s.c_str());
+        };
+        imp::Trace t = imp::improperSteps(trim(rest), parTok(ta), parTok(tb));
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     if (cmd == ":cross" || cmd == ":proj" || cmd == ":angle" || cmd == ":dep")
     {
         std::string rest = trim(input.substr(cmd.size()));
@@ -1494,7 +1526,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":improper", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

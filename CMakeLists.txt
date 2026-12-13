@@ -103,6 +103,8 @@ add_library(dearmath_engine STATIC
     src/series.h
     src/fcnstudy.cpp
     src/fcnstudy.h
+    src/improper.cpp
+    src/improper.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -163,6 +165,12 @@ add_test(NAME cli_study_poly COMMAND DearMathCLI --study "x^2-4")
 set_tests_properties(cli_study_poly PROPERTIES PASS_REGULAR_EXPRESSION "local min \\(0, -4\\)")
 add_test(NAME cli_study_rat COMMAND DearMathCLI --study "1/(x-1)")
 set_tests_properties(cli_study_rat PROPERTIES PASS_REGULAR_EXPRESSION "vertical asymptote x = 1")
+add_test(NAME cli_imp_conv COMMAND DearMathCLI --improper 1 inf "1/x^2")
+set_tests_properties(cli_imp_conv PROPERTIES PASS_REGULAR_EXPRESSION "converges, value ~= 1")
+add_test(NAME cli_imp_div COMMAND DearMathCLI --improper 1 inf "1/x")
+set_tests_properties(cli_imp_div PROPERTIES PASS_REGULAR_EXPRESSION "diverges")
+add_test(NAME cli_imp_sing COMMAND DearMathCLI --improper 0 1 "1/sqrt(x)")
+set_tests_properties(cli_imp_sing PROPERTIES PASS_REGULAR_EXPRESSION "converges, value ~= 2")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")

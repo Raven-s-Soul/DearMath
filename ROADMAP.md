@@ -345,6 +345,21 @@ machinery) are hidden unless they are the whole expression.
   math::matrixToLatex, complex -> a + bi), rendered by the same [TeX] toggle.
   Remaining stretch: named-graph labels.
 - ✔ CI/ctest headless render test (formula -> PNG via plotpng, no display).
+  ✔ ALSO DONE same batch: :improper/--improper <a> <b> <f> IMPROPER INTEGRALS
+  (new module src/improper.{h,cpp}, kind 'improper'): interval split at interior
+  blow-ups (bilateral pole check like fcnstudy), per piece cutoffs at geometric
+  decades toward each bad end, verdict from BOTH the increment trend (shrinking
+  geometrically vs flat/growing) and the p-behaviour of |f| near the end
+  (log-log regression: |f| ~ dist^(-p); at infinity p>1 converges, at a finite
+  singularity p<1; p ~ 1 -> 'logarithmic growth (harmonic type)'). Analytic tail
+  y(X)*X/(p-1) added ONLY when p is far from 1 (p>1.5 / p<0.6) - near p ~ 1 the
+  formula lies. Simpson per segment is refinement-tested (n=2000 vs 8000);
+  segments failing it (sin(x)/x past ~1e3) are dropped and the remaining tail
+  gets a |f|*dist bound instead of summed garbage -> Dirichlet integral comes
+  out 0.624 (true 0.6247). ctest cli_imp_conv/_div/_sing; unit asserts added
+  for fcnstudy too (the ed6cafa commit claimed 4 that were never inserted -
+  README bullet for :study also was missing: both fixed here). want() checks
+  trace .result only - strings that live in .steps belong in ctest regexes.
 
 ### Multiple graphs
 - ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`
