@@ -1245,6 +1245,16 @@ int main()
         want(imp::improperSteps("1/sqrt(x)", 0.0, 1.0), "value ~= 2", "imp singular");
         want(imp::improperSteps("1/(x-1)^2", 0.0, 2.0), "bad behaviour at 1", "imp split");
         {
+            math::Expression e;
+            std::string err;
+            if (e.compile("ln(x)", true, err))
+                want(limits::limitAt(e, 1.0, true), "L = +infinity", "limit ln at inf");
+            if (e.compile("sqrt(x)", true, err))
+                want(limits::limitAt(e, 1.0, true), "L = +infinity", "limit sqrt at inf");
+            if (e.compile("sin(x)", true, err))
+                want(limits::limitAt(e, 1.0, true), "does not settle", "limit sin at inf");
+        }
+        {
             math::Expression ex;
             std::string e2;
             if (!ex.compile("ln(x)", true, e2))

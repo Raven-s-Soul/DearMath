@@ -21,6 +21,22 @@ int head(const double v[8], bool nanAny)
     double last = v[7], prev = v[6];
     if (std::fabs(last) > 1e8 && (last > 0) == (prev > 0))
         return last > 0 ? 1 : -1;
+    // consistent one-way drift that is still growing at the finest h:
+    // +inf/-inf even when the window never reached 1e8 magnitude
+    // (sqrt, ln climb slowly but never settle - sin(x) is not monotone)
+    bool monoUp = true, monoDown = true;
+    for (int k = 0; k + 1 < 8; ++k)
+    {
+        if (v[k + 1] <= v[k])
+            monoUp = false;
+        if (v[k + 1] >= v[k])
+            monoDown = false;
+    }
+    const double grow = std::max(10.0, 2.0 * std::fabs(v[0]));
+    if (monoUp && v[7] > 0.0 && std::fabs(v[7]) > grow)
+        return 1;
+    if (monoDown && v[7] < 0.0 && std::fabs(v[7]) > grow)
+        return -1;
     if (std::fabs(last - prev) >
         1e-4 * std::max(1.0, std::fabs(last)))
         return 2;

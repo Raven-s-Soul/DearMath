@@ -360,6 +360,13 @@ machinery) are hidden unless they are the whole expression.
   for fcnstudy too (the ed6cafa commit claimed 4 that were never inserted -
   README bullet for :study also was missing: both fixed here). want() checks
   trace .result only - strings that live in .steps belong in ctest regexes.
+  ✔ FOLLOW-UPS same day: coefficient table now samples REAL chain indices
+  (fixed c_1/c_5/c_20/c_50 labels clamped by min(N) printed c_8 values under
+  wrong labels at N=8); limits::head() gained a slow-drift rule: monotone
+  one-way growth with |v7| > max(10, 2|v0|) is +-infinity even when the
+  window never hits 1e8 - ln/sqrt at infinity were 'does not settle' (sin(x)
+  stays correctly unsettled: not monotone). ln(ln(x)) honestly 'does not
+  settle' (growth too slow for the window).
 
 ### Multiple graphs
 - ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`
