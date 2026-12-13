@@ -318,12 +318,29 @@ static Trace radiusCore(const std::vector<double> &a, double x0,
     Trace T;
     const int N = (int)a.size() - 1;
     auto D = [](double v) { return math::formatNumber(v); };
-    T.steps.push_back(
-        { "coefficients: c_1 = " + D(a[1]) + ", c_5 = " + D(a[5]) +
-              ", c_20 = " + D(a[std::min(20, N)]) + ", c_50 = " + D(a[std::min(50, N)]),
-          "c_1 = " + D(a[1]) + "\\;, c_{5} = " + D(a[5]) +
-              "\\;, c_{20} = " + D(a[std::min(20, N)]) +
-              "\\;, c_{50} = " + D(a[std::min(50, N)]) });
+    // sample four REAL indices of the chain: fixed labels clamped with
+    // min() used to print c_8 values under a c_20 label
+    std::vector<int> idx = { 1, 5, 20, 50 };
+    if (N < 50)
+    {
+        idx = { 1, std::max(2, N / 4), std::max(3, N / 2), N };
+        idx.erase(std::unique(idx.begin(), idx.end()), idx.end());
+    }
+    {
+        std::string st = "coefficients: ";
+        std::string sx;
+        for (size_t q = 0; q < idx.size(); ++q)
+        {
+            if (q)
+            {
+                st += ", ";
+                sx += "\\;, ";
+            }
+            st += "c_" + std::to_string(idx[q]) + " = " + D(a[size_t(idx[q])]);
+            sx += "c_{" + std::to_string(idx[q]) + "} = " + D(a[size_t(idx[q])]);
+        }
+        T.steps.push_back({ st, sx });
+    }
 
     double R = 0.0;
     std::string method;
