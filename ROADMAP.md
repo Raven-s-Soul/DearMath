@@ -370,6 +370,11 @@ machinery) are hidden unless they are the whole expression.
   ✔ MSVC gate caught C2124 on the parTok '1.0 / 0.0' idiom in console.cpp and
   main_cli.cpp (GCC folds it fine, MSVC refuses constant div-by-zero) ->
   std::numeric_limits<double>::infinity(); gate re-run green pending.
+  ✔ ROOT CAUSE of the -inf leftovers + a REAL bug the MSVC gate surfaced: the
+  steps-fold rule read 'k.name' AFTER repl() destroyed the aliased node
+  (use-after-free; GCC lucky, MSVC printed an empty rule name). Fixed by
+  capturing the name first; the MSVC gate now also RUNS test_expression.exe
+  (146 asserts green on MSVC too, first time ever). Gates #9/#10 BUILD=0.
 
 ### Multiple graphs
 - ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`
