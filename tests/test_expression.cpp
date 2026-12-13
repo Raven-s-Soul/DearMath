@@ -12,6 +12,7 @@
 #include "../src/ineq.h"
 #include "../src/trigeq.h"
 #include "../src/limsteps.h"
+#include "../src/triineq.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1277,6 +1278,11 @@ int main()
         want(lim::limitSteps("sin(2*x)/(3*x)", 0.0), "tangent replacement",
              "limsteps notable");
         want(lim::limitSteps("x^2", 3.0), "limit = 9 (substitution)", "limsteps subst");
+        want(tri::triIneqSteps("sin(x) > 0.5"), "(pi/6, 5pi/6) + 2kpi", "triineq sin");
+        want(tri::triIneqSteps("cos(x) >= 0"), "[-pi/2, pi/2] + 2kpi", "triineq cos wrap");
+        want(tri::triIneqSteps("tan(x) > 1"), "(pi/4, pi/2) + k*pi", "triineq tan pole-open");
+        want(tri::triIneqSteps("cos(x) <= -1"), "x = pi + 2kpi", "triineq touch point");
+        want(tri::triIneqSteps("sin(x) > 2"), "no solution", "triineq none");
         }
         {
             math::Expression ex;

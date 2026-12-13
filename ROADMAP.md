@@ -411,6 +411,26 @@ machinery) are hidden unless they are the whole expression.
   GUI 48822 E2E, tex `\lim_{x \to 1}...cancel (x-1)` pixel-clean.
 - Gotcha hit: ctest PASS_REGULAR_EXPRESSION treats '(' as regex group -> escape
   as `\\(dominant power\\)` in CMakeLists.
+
+### Trig inequalities (`:triineq`, `--triineq`)
+- NEW `src/triineq.{h,cpp}` (`tri::triIneqSteps("<lhs> > <rhs>")`): period detection
+  (same pi*t/12 scan as trigeq), zeros+pole marks in one window, sign test at each
+  interval midpoint, kept pieces translated by k*T. Non-strict closes zero endpoints;
+  poles always open; the window end base+period is a mark too (forgetting it made
+  x+sin(x)>0.5 report 'no solution').
+- Wrap-around merge: when BOTH first and last piece survive they are one interval
+  across the period boundary -> fold left by T: cos(x)>=0 -> `[-pi/2, pi/2] + 2kpi`;
+  sin+cos>0 -> `(-pi/4, 3pi/4) + 2kpi`.
+- Touch-only case (curve kisses the axis): isolated families, `cos(x) <= -1` -> `x = pi + 2kpi`.
+- Aperiodic input stays on the window and says so.
+- Verified: sin>0.5 (pi/6,5pi/6)+2kpi; cos>=0 [-pi/2,pi/2]+2kpi; tan>1 (pi/4,pi/2)+k*pi
+  open at pole; sin>=0 [0,pi]+2kpi; sin(2x)>0 (0,pi/2)+k*pi; cos<-1/sin>2 none;
+  tan>=0 [0,pi/2)+k*pi. ctest 46/46, 167 asserts, GUI 48825 E2E, tex pixel-clean.
+- CMake lesson: PASS_REGULAR_EXPRESSION backslashes are eaten twice (CMake + regex
+  engine); matching plain trace lines (no metacharacters) is more robust than
+  escaping ( ) [ ] + * in results.
+- Lesson: rebuild ALL GUI targets after engine wiring - DearMath.exe was stale and
+  the first daemon E2E reported ':triineq' as unknown command.
   ✔ ALSO DONE same batch: :ineq/--ineq INEQUALITIES BY SIGN TABLE (new module
   src/ineq.{h,cpp}, kind 'ineq'): relation parsed from the raw string (>=, <=, >,
   <), everything moved to the left; polynomial path reuses poly::factorize +

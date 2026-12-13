@@ -111,6 +111,8 @@ add_library(dearmath_engine STATIC
     src/trigeq.h
     src/limsteps.cpp
     src/limsteps.h
+    src/triineq.cpp
+    src/triineq.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -196,6 +198,12 @@ add_test(NAME cli_lim_dom COMMAND DearMathCLI --limsteps inf "(3*x^2+1)/(x^2-5)"
 set_tests_properties(cli_lim_dom PROPERTIES PASS_REGULAR_EXPRESSION "limit = 3 \\(dominant power\\)")
 add_test(NAME cli_lim_sin COMMAND DearMathCLI --limsteps 0 "sin(2*x)/(3*x)")
 set_tests_properties(cli_lim_sin PROPERTIES PASS_REGULAR_EXPRESSION "tangent replacement")
+add_test(NAME cli_triineq_sin COMMAND DearMathCLI --triineq "sin(x) > 0.5")
+set_tests_properties(cli_triineq_sin PROPERTIES PASS_REGULAR_EXPRESSION "where pi/6 < x < 5pi/6: f")
+add_test(NAME cli_triineq_cos COMMAND DearMathCLI --triineq "cos(x) >= 0")
+set_tests_properties(cli_triineq_cos PROPERTIES PASS_REGULAR_EXPRESSION "join across the period boundary")
+add_test(NAME cli_triineq_tan COMMAND DearMathCLI --triineq "tan(x) > 1")
+set_tests_properties(cli_triineq_tan PROPERTIES PASS_REGULAR_EXPRESSION "where pi/4 < x < pi/2: f")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")
