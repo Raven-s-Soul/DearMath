@@ -10,6 +10,7 @@
 #include "../src/fcnstudy.h"
 #include "../src/improper.h"
 #include "../src/ineq.h"
+#include "../src/trigeq.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1258,6 +1259,12 @@ int main()
         want(ineq::ineqSteps("(x^2-1)/(x-2) >= 0"), "-1 <= x <= 1; x > 2", "ineq rat");
         want(ineq::ineqSteps("(x-1)^2 <= 0"), "x = 1", "ineq touch");
         want(ineq::ineqSteps("ln(x) > 0"), "x > 1", "ineq log");
+        want(tri::trigSteps("sin(x) = 0.5"), "x = pi/6 + 2kpi or x = 5pi/6 + 2kpi",
+             "trigeq sin basic");
+        want(tri::trigSteps("cos(x) = 0"), "x = pi/2 + kpi", "trigeq cos merge");
+        want(tri::trigSteps("tan(x) = 1"), "x = pi/4 + kpi", "trigeq tan period");
+        want(tri::trigSteps("sin(x) = 2"), "no solution", "trigeq no solution");
+        want(tri::trigSteps("sin(x) = sin(x)"), "every x", "trigeq identity");
         }
         {
             math::Expression ex;

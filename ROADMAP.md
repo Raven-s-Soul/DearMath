@@ -375,6 +375,22 @@ machinery) are hidden unless they are the whole expression.
   (use-after-free; GCC lucky, MSVC printed an empty rule name). Fixed by
   capturing the name first; the MSVC gate now also RUNS test_expression.exe
   (146 asserts green on MSVC too, first time ever). Gates #9/#10 BUILD=0.
+
+### Trig equations (`:trigeq`, `--trigeq`) — solution families
+- NEW `src/trigeq.{h,cpp}` (`tri::trigSteps("<lhs> = <rhs>")`).
+- Student method: fundamental period (smallest pi*t/12, t<=120, matching f(x+T)=f(x)
+  on test points) -> zeros in ONE period (sign changes + bisection, pole crossings
+  rejected via |f(r)|<1e-6) -> families x = base + k*step; evenly spaced zeros (with
+  wrap) collapse to the smaller step: cos(x)=0 -> `x = pi/2 + kpi` (not two 2pi
+  families); cos^2=sin^2 -> `x = pi/4 + k*pi/2`.
+- pi-rational snapping (n in 1,2,3,4,6,8,12 + gcd): text `pi/6`, tex `\dfrac{\pi}{6}`.
+- Identity detected (`sin(x)=sin(x)` -> every x); no zeros in a period -> no solution
+  (`sin(x)=2` -> `\emptyset`); aperiodic input (x+sin(x)=0.5) solved on [-10,10]
+  with the window stated honestly instead of fake families.
+- Verified: sin x=0.5 -> pi/6+2kpi or 5pi/6+2kpi; tan x=1 -> pi/4+kpi; sin(2x+1)=0.5
+  -> 0.809+kpi or 2.903+kpi; cos(x/2)=-1 -> 2pi+k*4pi; sin^2=0.25 -> pi/6+kpi or
+  5pi/6+kpi; sin+cos=0 -> 3pi/4+kpi. ctest 40/40, 155 unit asserts, GUI daemon 48820
+  E2E via :exec, tex render verified pixel-clean (pi/6, 2kpi, k in Z all intact).
   ✔ ALSO DONE same batch: :ineq/--ineq INEQUALITIES BY SIGN TABLE (new module
   src/ineq.{h,cpp}, kind 'ineq'): relation parsed from the raw string (>=, <=, >,
   <), everything moved to the left; polynomial path reuses poly::factorize +

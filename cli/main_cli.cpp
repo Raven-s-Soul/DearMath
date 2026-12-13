@@ -22,6 +22,7 @@
 #include "../src/fcnstudy.h"
 #include "../src/improper.h"
 #include "../src/ineq.h"
+#include "../src/trigeq.h"
 #include "../daemon/client.h"
 
 #include <algorithm>
@@ -740,7 +741,8 @@ int main(int argc, char **argv)
              std::strcmp(argv[i], "--angle") == 0 ||
              std::strcmp(argv[i], "--dep") == 0 ||
              std::strcmp(argv[i], "--study") == 0 ||
-             std::strcmp(argv[i], "--ineq") == 0) && i + 1 < argc)
+             std::strcmp(argv[i], "--ineq") == 0 ||
+             std::strcmp(argv[i], "--trigeq") == 0) && i + 1 < argc)
         {
             serKind = argv[i] + 2;
             serArg.push_back(argv[++i]);
@@ -1037,6 +1039,8 @@ int main(int argc, char **argv)
             st2 = fcn::studySteps(serArg[0]);
         else if (std::strcmp(serKind, "ineq") == 0)
             st2 = ineq::ineqSteps(serArg[0]);
+        else if (std::strcmp(serKind, "trigeq") == 0)
+            st2 = tri::trigSteps(serArg[0]);
         else if (std::strcmp(serKind, "improper") == 0)
         {
             auto parTok = [](const std::string &s) -> double
@@ -1158,7 +1162,7 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --taylorseries <x0> <expr> (Taylor series of f as power series: chain, radius, endpoints; kind taylorseries)", "DearMathCLI --study <expr> (full function study: domain, asymptotes, extrema, convexity; kind study)", "DearMathCLI --improper <a> <b> <expr> (improper integral: interval split, cutoff trend, p-test; kind improper)", "DearMathCLI --ineq \"<lhs> >= <rhs>\" (inequality by sign table: zeros, poles, domain, test points; kind ineq)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --taylorseries <x0> <expr> (Taylor series of f as power series: chain, radius, endpoints; kind taylorseries)", "DearMathCLI --study <expr> (full function study: domain, asymptotes, extrema, convexity; kind study)", "DearMathCLI --improper <a> <b> <expr> (improper integral: interval split, cutoff trend, p-test; kind improper)", "DearMathCLI --ineq \"<lhs> >= <rhs>\" (inequality by sign table: zeros, poles, domain, test points; kind ineq)", "DearMathCLI --trigeq \"<lhs> = <rhs>\" (trig equation: period, zeros in one period, k-families; kind trigeq)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",

@@ -107,6 +107,8 @@ add_library(dearmath_engine STATIC
     src/improper.h
     src/ineq.cpp
     src/ineq.h
+    src/trigeq.cpp
+    src/trigeq.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -179,6 +181,12 @@ add_test(NAME cli_ineq_rat COMMAND DearMathCLI --ineq "(x^2-1)/(x-2) >= 0")
 set_tests_properties(cli_ineq_rat PROPERTIES PASS_REGULAR_EXPRESSION "-1 <= x <= 1; x > 2")
 add_test(NAME cli_ineq_touch COMMAND DearMathCLI --ineq "(x-1)^2 <= 0")
 set_tests_properties(cli_ineq_touch PROPERTIES PASS_REGULAR_EXPRESSION "x = 1")
+add_test(NAME cli_tri_sin COMMAND DearMathCLI --trigeq "sin(x) = 0.5")
+set_tests_properties(cli_tri_sin PROPERTIES PASS_REGULAR_EXPRESSION "x = pi/6 ")
+add_test(NAME cli_tri_tan COMMAND DearMathCLI --trigeq "tan(x) = 1")
+set_tests_properties(cli_tri_tan PROPERTIES PASS_REGULAR_EXPRESSION "pi/4 ")
+add_test(NAME cli_tri_none COMMAND DearMathCLI --trigeq "sin(x) = 2")
+set_tests_properties(cli_tri_none PROPERTIES PASS_REGULAR_EXPRESSION "no solution")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")
