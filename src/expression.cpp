@@ -1659,7 +1659,9 @@ bool foldNode(std::unique_ptr<Node> &n, std::string &rule, std::string &error)
                 error = "'" + k.name + "' is undefined for this value";
                 return false;
             }
-            repl(n, v); rule = k.name; return true;
+            rule = k.name;  // BEFORE repl: repl destroys *n, k aliases it
+            repl(n, v);
+            return true;
         }
         if (isVariadic(k.name) && k.args.size() >= 1)
         {
@@ -1681,7 +1683,9 @@ bool foldNode(std::unique_ptr<Node> &n, std::string &rule, std::string &error)
                     v = std::atan2(k.args[0]->num, k.args[1]->num);
                 else
                     break;
-                repl(n, v); rule = k.name; return true;
+                rule = k.name;  // BEFORE repl: repl destroys *n, k aliases it
+                repl(n, v);
+                return true;
             }
         }
         break;
