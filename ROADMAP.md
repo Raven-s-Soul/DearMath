@@ -391,6 +391,26 @@ machinery) are hidden unless they are the whole expression.
   -> 0.809+kpi or 2.903+kpi; cos(x/2)=-1 -> 2pi+k*4pi; sin^2=0.25 -> pi/6+kpi or
   5pi/6+kpi; sin+cos=0 -> 3pi/4+kpi. ctest 40/40, 155 unit asserts, GUI daemon 48820
   E2E via :exec, tex render verified pixel-clean (pi/6, 2kpi, k in Z all intact).
+
+### Limits by hand method (`:limsteps`, `--limsteps <a> <expr>`)
+- NEW `src/limsteps.{h,cpp}` (`lim::limitSteps(src, point)`); new public
+  `Expression::quotientParts(numSrc, denSrc)` splits the tree at the root '/'
+  (printNode on the subtrees) so rational limits can be done algebraically.
+- Method order = student order: (1) direct substitution when f(a) is finite;
+  (2) rational 0/0: factor by repeated synthetic deflation of (x-a) from top and
+  bottom until the bottom survives, then substitute ("cancel (x - a), round k");
+  (3) x -> +/-inf on rationals: dominant power n vs m (<, =, > with sign flip for
+  odd n-m at -inf); (4) tangent replacement u ~ u'(a)(x-a) when both parts vanish
+  and slopes are nonzero (covers sin(2x)/3x -> 2/3, ln(x)/(x-1) -> 1) - symbolic
+  derivative via differentiate(), numeric slope only as fallback;
+  (5) else honest numeric probe, no fake algebra.
+- Verified: (x^2-1)/(x-1)@1=2; (x^3-3x^2+3x-1)/(x-1)@1=0; (x^2-4)/(x^2-5x+6)@2=-4;
+  (3x^2+1)/(x^2-5)@inf=3; x^2/(x^3+1)@inf=0; (x^2-1)/(x-1)@inf=+inf;
+  (2x^3+x)/(x^2-1)@-inf=-inf; sin(2x)/3x@0=2/3; x^2@3=9; 1/x@0 -> pole probe;
+  exp/sqrt/x^3-x^2 -> probe path (drift detection). ctest 43/43, 162 unit asserts,
+  GUI 48822 E2E, tex `\lim_{x \to 1}...cancel (x-1)` pixel-clean.
+- Gotcha hit: ctest PASS_REGULAR_EXPRESSION treats '(' as regex group -> escape
+  as `\\(dominant power\\)` in CMakeLists.
   ✔ ALSO DONE same batch: :ineq/--ineq INEQUALITIES BY SIGN TABLE (new module
   src/ineq.{h,cpp}, kind 'ineq'): relation parsed from the raw string (>=, <=, >,
   <), everything moved to the left; polynomial path reuses poly::factorize +

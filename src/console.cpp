@@ -14,6 +14,7 @@
 #include "improper.h"
 #include "ineq.h"
 #include "trigeq.h"
+#include "limsteps.h"
 
 #include <algorithm>
 #include <limits>
@@ -313,7 +314,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         ":study <f(x)>   full function study: domain, asymptotes, extrema, convexity \n"
         ":improper <a> <b> <f(x)>   improper integral: split, cutoffs, p-test (a/b may be inf) \n"
         ":ineq <lhs> > <rhs>   inequality by sign table (zeros, poles, domain) \n"
-        ":trigeq <lhs> = <rhs>   trig equation: period, zeros, k-families \n", colInfo);
+        ":trigeq <lhs> = <rhs>   trig equation: period, zeros, k-families \n"
+        ":limsteps <expr> <a>   limit by hand method (substitution, cancel, dominant power) \n", colInfo);
         logger.log(out + ":cross <u> <v> | :proj <u> <v> | :angle <u> <v> | :dep <vectors> \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
@@ -1036,6 +1038,58 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    if (cmd == ":limsteps")
+    {
+        // '<expr> <a>': the trailing point may be inf/-inf, which
+        // splitTrailingNumbers refuses (not finite), so scan tokens first.
+        const std::string rest = trim(input.substr(cmd.size()));
+        std::string expr;
+        double a = 0.0;
+        bool got = false;
+        {
+            std::istringstream is(rest);
+            std::string tok, sofar;
+            while (is >> tok)
+            {
+                if (tok == "inf" || tok == "+inf" || tok == "-inf")
+                {
+                    a = (tok == "-inf") ? -std::numeric_limits<double>::infinity()
+                                        : std::numeric_limits<double>::infinity();
+                    got = !sofar.empty();
+                    break;
+                }
+                if (!sofar.empty())
+                    sofar += " ";
+                sofar += tok;
+            }
+            if (got)
+                expr = trim(sofar);
+            else
+            {
+                std::vector<double> p;
+                got = splitTrailingNumbers(rest, 1, expr, p);
+                if (got)
+                    a = p[0];
+            }
+        }
+        if (!got)
+        {
+            out += "Usage: :limsteps <expr(x)> <a>   (a may be inf / -inf)\n";
+            logger.log(out, colError);
+            return;
+        }
+        lim::Trace t = lim::limitSteps(expr, a);
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     if (cmd == ":trigeq")
     {
         tri::Trace t = tri::trigSteps(trim(input.substr(cmd.size())));
@@ -1559,7 +1613,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":improper", ":ineq", ":trigeq", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":improper", ":ineq", ":trigeq", ":limsteps", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

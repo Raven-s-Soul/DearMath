@@ -1828,6 +1828,15 @@ std::string Expression::sourceText() const
     return printNode(*root_);
 }
 
+bool Expression::quotientParts(std::string &numSrc, std::string &denSrc) const
+{
+    if (!root_ || root_->kind != Node::Div)
+        return false;
+    numSrc = printNode(*root_->lhs);
+    denSrc = printNode(*root_->rhs);
+    return true;
+}
+
 std::string formatNumber(double v)
 {
     if (std::isnan(v))

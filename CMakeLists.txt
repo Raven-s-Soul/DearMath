@@ -109,6 +109,8 @@ add_library(dearmath_engine STATIC
     src/ineq.h
     src/trigeq.cpp
     src/trigeq.h
+    src/limsteps.cpp
+    src/limsteps.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -187,6 +189,13 @@ add_test(NAME cli_tri_tan COMMAND DearMathCLI --trigeq "tan(x) = 1")
 set_tests_properties(cli_tri_tan PROPERTIES PASS_REGULAR_EXPRESSION "pi/4 ")
 add_test(NAME cli_tri_none COMMAND DearMathCLI --trigeq "sin(x) = 2")
 set_tests_properties(cli_tri_none PROPERTIES PASS_REGULAR_EXPRESSION "no solution")
+add_test(NAME cli_lim_cancel COMMAND DearMathCLI --limsteps 1 "(x^2-1)/(x-1)")
+set_tests_properties(cli_lim_cancel PROPERTIES PASS_REGULAR_EXPRESSION "limit = 2 "
+)
+add_test(NAME cli_lim_dom COMMAND DearMathCLI --limsteps inf "(3*x^2+1)/(x^2-5)")
+set_tests_properties(cli_lim_dom PROPERTIES PASS_REGULAR_EXPRESSION "limit = 3 \\(dominant power\\)")
+add_test(NAME cli_lim_sin COMMAND DearMathCLI --limsteps 0 "sin(2*x)/(3*x)")
+set_tests_properties(cli_lim_sin PROPERTIES PASS_REGULAR_EXPRESSION "tangent replacement")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")

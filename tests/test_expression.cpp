@@ -11,6 +11,7 @@
 #include "../src/improper.h"
 #include "../src/ineq.h"
 #include "../src/trigeq.h"
+#include "../src/limsteps.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1265,6 +1266,17 @@ int main()
         want(tri::trigSteps("tan(x) = 1"), "x = pi/4 + kpi", "trigeq tan period");
         want(tri::trigSteps("sin(x) = 2"), "no solution", "trigeq no solution");
         want(tri::trigSteps("sin(x) = sin(x)"), "every x", "trigeq identity");
+        want(lim::limitSteps("(x^2-1)/(x-1)", 1.0), "limit = 2 (cancel", "limsteps cancel");
+        want(lim::limitSteps("(x^2-4)/(x^2-5*x+6)", 2.0), "limit = -4 (cancel", "limsteps cancel2");
+        want(lim::limitSteps("(3*x^2+1)/(x^2-5)", std::numeric_limits<double>::infinity()), "limit = 3 (dominant power)",
+             "limsteps dominant");
+        want(lim::limitSteps("x^2/(x^3+1)", std::numeric_limits<double>::infinity()), "limit = 0 (dominant power)",
+             "limsteps dominant0");
+        want(lim::limitSteps("(x^2-1)/(x-1)", std::numeric_limits<double>::infinity()), "limit = +infinity (dominant power)",
+             "limsteps inf quot");
+        want(lim::limitSteps("sin(2*x)/(3*x)", 0.0), "tangent replacement",
+             "limsteps notable");
+        want(lim::limitSteps("x^2", 3.0), "limit = 9 (substitution)", "limsteps subst");
         }
         {
             math::Expression ex;

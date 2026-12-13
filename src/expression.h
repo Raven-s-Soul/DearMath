@@ -130,6 +130,11 @@ public:
     // Renders the compiled tree back to engine-parseable source text.
     std::string sourceText() const;
 
+    // If the whole tree is a division, fill numSrc/denSrc with parseable
+    // source for the numerator and denominator subtrees (exact limit
+    // methods split the fraction this way). False when the root is not /.
+    bool quotientParts(std::string &numSrc, std::string &denSrc) const;
+
 private:
     std::unique_ptr<Node> root_;
     std::string source_;
