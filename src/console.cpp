@@ -12,6 +12,7 @@
 #include "series.h"
 #include "fcnstudy.h"
 #include "improper.h"
+#include "ineq.h"
 
 #include <algorithm>
 #include <limits>
@@ -309,7 +310,8 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":series <f(n)>   ratio/root/Leibniz/p tests with sum estimate \n");
         logger.log(out +
         ":study <f(x)>   full function study: domain, asymptotes, extrema, convexity \n"
-        ":improper <a> <b> <f(x)>   improper integral: split, cutoffs, p-test (a/b may be inf) \n", colInfo);
+        ":improper <a> <b> <f(x)>   improper integral: split, cutoffs, p-test (a/b may be inf) \n"
+        ":ineq <lhs> > <rhs>   inequality by sign table (zeros, poles, domain) \n", colInfo);
         logger.log(out + ":cross <u> <v> | :proj <u> <v> | :angle <u> <v> | :dep <vectors> \n", colInfo);
 
         logger.log(out + ":factor <polynomial>   factor over Q (Ruffini; approx over R otherwise) \n",
@@ -1018,6 +1020,20 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         logger.logMath(t.result + " ", t.resultTex, input, colResult);
         return;
     }
+    if (cmd == ":ineq")
+    {
+        ineq::Trace t = ineq::ineqSteps(trim(input.substr(cmd.size())));
+        for (const auto &st : t.steps)
+            logger.logMath(st.text + " ", st.latex, std::string(), colResult);
+        if (!t.ok)
+        {
+            out += t.error + " \n";
+            logger.log(out, colError);
+            return;
+        }
+        logger.logMath(t.result + " ", t.resultTex, input, colResult);
+        return;
+    }
     if (cmd == ":improper")
     {
         std::istringstream is(trim(input.substr(cmd.size())));
@@ -1527,7 +1543,7 @@ std::vector<std::string> Console::candidatesFor(const std::string &word) const
     {
         for (const char *cmd : {":clear", ":daemon", ":diff", ":diffsteps", ":forget", ":help",
                                 ":bdf", ":hold", ":int", ":load", ":note", ":ode", ":ode2", ":ode45", ":plot", ":range", ":save",
-                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":improper", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
+                                ":bezout", ":binom", ":choose", ":cong", ":crep", ":factor", ":limit", ":taylor", ":taylorerr", ":powseries", ":taylorseries", ":study", ":improper", ":ineq", ":eig", ":gs", ":rc", ":series", ":cross", ":proj", ":angle", ":dep", ":solve", ":solvesteps", ":crt", ":distr", ":fact", ":gcd", ":lcm", ":modinv", ":pascal", ":perm", ":prime", ":steps", ":sys", ":tex", ":vars"})
             pool.emplace_back(cmd);
     }
     else

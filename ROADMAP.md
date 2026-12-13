@@ -375,6 +375,17 @@ machinery) are hidden unless they are the whole expression.
   (use-after-free; GCC lucky, MSVC printed an empty rule name). Fixed by
   capturing the name first; the MSVC gate now also RUNS test_expression.exe
   (146 asserts green on MSVC too, first time ever). Gates #9/#10 BUILD=0.
+  ✔ ALSO DONE same batch: :ineq/--ineq INEQUALITIES BY SIGN TABLE (new module
+  src/ineq.{h,cpp}, kind 'ineq'): relation parsed from the raw string (>=, <=, >,
+  <), everything moved to the left; polynomial path reuses poly::factorize +
+  poly::solve, multiplicity by repeated synthetic deflation (even multiplicity ->
+  touch zero: sign kept, singleton solution for non-strict relations); general
+  path scans [-30,30]: sign-flip bisection for odd zeros, local-|f|-minimum
+  trisection for touch zeros, domain boundaries (defined one side only) included
+  iff the relation holds AT the point (sqrt(x-1) < 1 -> 1 <= x < 2); poles
+  polished by maximizing log|f| then snapped (bisection alone stopped at
+  1.999997 for the (x-2) pole). Solution as open/closed pieces + set-builder
+  \cup LaTeX. ctest cli_ineq_poly/_rat/_touch + 4 unit asserts; 37/37.
 
 ### Multiple graphs
 - ✔ Several curves at once: `:hold on` makes `:plot` / `:ode` / `:ode2` / `:ode45`

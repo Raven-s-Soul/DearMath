@@ -9,6 +9,7 @@
 #include "../src/eigen.h"
 #include "../src/fcnstudy.h"
 #include "../src/improper.h"
+#include "../src/ineq.h"
 #include "../src/vars.h"
 #include "../src/matrix.h"
 #include "../src/calculus.h"
@@ -1253,6 +1254,10 @@ int main()
                 want(limits::limitAt(e, 1.0, true), "L = +infinity", "limit sqrt at inf");
             if (e.compile("sin(x)", true, err))
                 want(limits::limitAt(e, 1.0, true), "does not settle", "limit sin at inf");
+        want(ineq::ineqSteps("x^2-1 >= 0"), "x <= -1; x >= 1", "ineq poly");
+        want(ineq::ineqSteps("(x^2-1)/(x-2) >= 0"), "-1 <= x <= 1; x > 2", "ineq rat");
+        want(ineq::ineqSteps("(x-1)^2 <= 0"), "x = 1", "ineq touch");
+        want(ineq::ineqSteps("ln(x) > 0"), "x > 1", "ineq log");
         }
         {
             math::Expression ex;

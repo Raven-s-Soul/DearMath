@@ -105,6 +105,8 @@ add_library(dearmath_engine STATIC
     src/fcnstudy.h
     src/improper.cpp
     src/improper.h
+    src/ineq.cpp
+    src/ineq.h
     src/plotpng.cpp
     src/plotpng.h
     src/texmath.cpp
@@ -171,6 +173,12 @@ add_test(NAME cli_imp_div COMMAND DearMathCLI --improper 1 inf "1/x")
 set_tests_properties(cli_imp_div PROPERTIES PASS_REGULAR_EXPRESSION "diverges")
 add_test(NAME cli_imp_sing COMMAND DearMathCLI --improper 0 1 "1/sqrt(x)")
 set_tests_properties(cli_imp_sing PROPERTIES PASS_REGULAR_EXPRESSION "converges, value ~= 2")
+add_test(NAME cli_ineq_poly COMMAND DearMathCLI --ineq "x^2-1 >= 0")
+set_tests_properties(cli_ineq_poly PROPERTIES PASS_REGULAR_EXPRESSION "x <= -1; x >= 1")
+add_test(NAME cli_ineq_rat COMMAND DearMathCLI --ineq "(x^2-1)/(x-2) >= 0")
+set_tests_properties(cli_ineq_rat PROPERTIES PASS_REGULAR_EXPRESSION "-1 <= x <= 1; x > 2")
+add_test(NAME cli_ineq_touch COMMAND DearMathCLI --ineq "(x-1)^2 <= 0")
+set_tests_properties(cli_ineq_touch PROPERTIES PASS_REGULAR_EXPRESSION "x = 1")
 add_test(NAME cli_taylorerr COMMAND DearMathCLI --taylorerr 0 2 1 "exp(x)")
 set_tests_properties(cli_taylorerr PROPERTIES
     PASS_REGULAR_EXPRESSION "Lagrange error bound")
