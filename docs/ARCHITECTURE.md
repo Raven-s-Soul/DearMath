@@ -93,3 +93,5 @@ locally -> green -> commit.
 - Planned machine surface: localhost variable-store daemon with the
   line protocol in ROADMAP.md — keep that protocol line-based and
   stateless-per-command for the same reason.
+- Agent operations: see [AI operations guide](AI_OPERATIONS.md) for build/test
+  commands, JSON contracts, daemon workflows, safety rules and GUI smoke tests.

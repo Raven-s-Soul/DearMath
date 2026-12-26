@@ -102,7 +102,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     (syntax, function lists, JSON schemas, daemon protocol) that an AI
     agent can turn directly into tool definitions.
     The same engine serves the GUI, the CLI and the planned localhost daemon,
-    so a human, a shell pipeline and an AI agent all talk to one math core.
+    so a human, a shell pipeline and an AI agent can all talk to one math core.
+    Agent workflows and safe operation recipes are documented in
+    [docs/AI_OPERATIONS.md](docs/AI_OPERATIONS.md).
 
 •  **DearMathDaemon** — localhost-only variable store (shared live state):
     ```
