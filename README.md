@@ -6,9 +6,12 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 ### Features:
 •  **Guided workspace** — task-based Sum, Series, Integral, Solve, Differentiate
     and ODE forms with labeled fields, automatic expression previews and no LaTeX
-    requirement, plus the Graph form. Sum, Series and Integral are the primary
-    tabs; Calculator remains available as an advanced tool. The Guided window is
-    the default left pane; Console, CLI and Variables remain available as advanced tools.
+    requirement, plus the Graph form. A two-column block palette keeps every
+    operation visible without truncated tabs; the selected form shows its result
+    and steps. Numeric fields require complete finite numbers, while integral
+    bounds also accept `inf`/`-inf`. Calculator remains available as an advanced
+    block. The Guided window is the default left pane; Console, CLI and Variables
+    remain available as advanced tools.
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
     - `:sum x^2 1 4` — finite sum with inclusive integer bounds
@@ -33,10 +36,10 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Logger window** — colored output log, copy-to-clipboard and save-to-file
 
-•  **Sane default layout (V4)** — first run tiles Guided on the left, Graph on
+•  **Sane default layout** — first run tiles Guided on the left, Graph on
     the right, and Logs + Console in the middle. Variables is available as a tab
     or from the Windows menu. Everything is dockable/undockable; delete
-    `imgui.ini` (or use the layout version marker) to restore the default.
+    `imgui.ini` (or remove `dearmath.layout` to rebuild the default) to restore it.
 
 •  **Multi-Viewports** ([ImGui docking/multi-viewport](https://github.com/ocornut/imgui/wiki/Multi-Viewports)) — windows can be undocked to their own OS windows
 

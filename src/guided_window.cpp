@@ -11,6 +11,20 @@ const ImVec4 guidedAccent(0.30f, 0.65f, 0.95f, 1.00f);
 const ImVec4 guidedError(1.00f, 0.40f, 0.35f, 1.00f);
 const ImVec4 guidedSuccess(0.45f, 0.85f, 0.60f, 1.00f);
 
+bool isErrorColor(const ImVec4 &color)
+{
+    return color.x > 0.90f && color.y < 0.50f && color.z < 0.50f;
+}
+
+std::string displayLine(std::string text)
+{
+    while (!text.empty() &&
+           (text.back() == '\n' || text.back() == '\r' || text.back() == ' ' ||
+            text.back() == '\t'))
+        text.pop_back();
+    return text;
+}
+
 void drawStatus(const std::string &error, const std::string &result)
 {
     if (!error.empty())
@@ -31,7 +45,7 @@ void drawStatus(const std::string &error, const std::string &result)
 void GuidedWindow::draw(Console &console, Graph &graph, bool &showGraph,
                         VarStore &vars, bool *p_open)
 {
-    ImGui::SetNextWindowSize(ImVec2(360, 460), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(460, 700), ImGuiCond_FirstUseEver);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 16.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 6.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 8.0f));
@@ -46,69 +60,115 @@ void GuidedWindow::draw(Console &console, Graph &graph, bool &showGraph,
     ImGui::TextDisabled("Fill in the fields. No LaTeX needed.");
     ImGui::Separator();
 
-    if (ImGui::BeginTabBar("##guided-tasks"))
+    ImGui::TextUnformatted("Calculation blocks");
+    ImGui::TextDisabled("Choose a block. The form and steps stay in this panel.");
+    const float columnWidth =
+        (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const char *labels[] = {"Sum", "Series", "Integral", "Solve",
+                            "Differentiate", "ODE", "Graph", "Block calculator"};
+    for (int i = 0; i < 8; ++i)
     {
-        if (ImGui::BeginTabItem("Sum"))
+        ImGui::PushID(i);
+        if (task_ == i)
+            ImGui::PushStyleColor(ImGuiCol_Button, guidedAccent);
+        const bool selected = ImGui::Button(labels[i], ImVec2(columnWidth, 30.0f));
+        if (task_ == i)
+            ImGui::PopStyleColor();
+        if (selected && task_ != i)
         {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawSum(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
+            task_ = i;
+            clearFeedback();
         }
-        if (ImGui::BeginTabItem("Series"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawSeries(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Integral"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawIntegral(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Solve"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawSolve(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Differentiate"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawDifferentiate(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("ODE"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawOde(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Graph"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawGraphForm(console, graph, showGraph);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Calculator (advanced)"))
-        {
-            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
-            drawCalculator(console, graph, showGraph, vars);
-            drawStatus(error_, result_);
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
+        ImGui::PopID();
+        if (i % 2 == 0)
+            ImGui::SameLine();
     }
+    ImGui::Separator();
+
+    switch (task_)
+    {
+    case 0:
+        drawSum(console, graph, showGraph, vars);
+        break;
+    case 1:
+        drawSeries(console, graph, showGraph, vars);
+        break;
+    case 2:
+        drawIntegral(console, graph, showGraph, vars);
+        break;
+    case 3:
+        drawSolve(console, graph, showGraph, vars);
+        break;
+    case 4:
+        drawDifferentiate(console, graph, showGraph, vars);
+        break;
+    case 5:
+        drawOde(console, graph, showGraph, vars);
+        break;
+    case 6:
+        drawGraphForm(console, graph, showGraph);
+        break;
+    case 7:
+        drawCalculator(console, graph, showGraph, vars);
+        break;
+    default:
+        task_ = 0;
+        drawSum(console, graph, showGraph, vars);
+        break;
+    }
+    drawStatus(error_, result_);
+    drawSteps();
 
     ImGui::PopStyleVar(3);
     ImGui::End();
+}
+
+void GuidedWindow::clearFeedback()
+{
+    error_.clear();
+    result_.clear();
+    steps_.clear();
+}
+
+void GuidedWindow::runCommand(const std::string &command, Console &console,
+                              Graph &graph, bool &showGraph, VarStore &vars)
+{
+    clearFeedback();
+    const auto &messages = console.loggerRef().messages();
+    const size_t first = messages.size();
+    console.executeLine(command, graph, showGraph, vars);
+
+    bool failed = false;
+    for (size_t i = first; i < messages.size(); ++i)
+    {
+        const LogMessage &message = messages[i];
+        const std::string text = displayLine(message.message);
+        if (text.empty())
+            continue;
+        steps_.push_back({text, message.color});
+        failed = failed || isErrorColor(message.color);
+    }
+
+    if (failed)
+        error_ = "Command failed; see the result and steps below.";
+    else if (steps_.empty())
+        result_ = "Command completed; see Console for details.";
+    else
+        result_ = "Completed; result and steps are shown below.";
+}
+
+void GuidedWindow::drawSteps()
+{
+    if (steps_.empty())
+        return;
+    ImGui::Separator();
+    ImGui::TextUnformatted("Last result and steps");
+    for (const StepLine &step : steps_)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, step.color);
+        ImGui::TextWrapped("%s", step.text.c_str());
+        ImGui::PopStyleColor();
+    }
 }
 
 void GuidedWindow::drawSum(Console &console, Graph &graph, bool &showGraph, VarStore &vars)
@@ -124,9 +184,11 @@ void GuidedWindow::drawSum(Console &console, Graph &graph, bool &showGraph, VarS
         "##guided-sum-term", "e.g. 1/x or x^2", sumTerm_, IM_ARRAYSIZE(sumTerm_),
         ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextUnformatted("Index bounds (inclusive)");
-    ImGui::InputInt("##guided-sum-first", &sumFirst_);
+    const bool firstEnter = ImGui::InputInt(
+        "##guided-sum-first", &sumFirst_, 1, 100, ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    ImGui::InputInt("##guided-sum-last", &sumLast_);
+    const bool lastEnter = ImGui::InputInt(
+        "##guided-sum-last", &sumLast_, 1, 100, ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextDisabled("x is the summation index.");
 
     if (preview.ok)
@@ -137,14 +199,12 @@ void GuidedWindow::drawSum(Console &console, Graph &graph, bool &showGraph, VarS
     auto calculateSum = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
         const std::string command = guided::sumCommand(form);
-        console.executeLine(command, graph, showGraph, vars);
-        result_ = "Sum requested; see Console for the result.";
-        error_.clear();
+        runCommand(command, console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -153,7 +213,7 @@ void GuidedWindow::drawSum(Console &console, Graph &graph, bool &showGraph, VarS
     const bool clicked = ImGui::Button("Calculate sum", ImVec2(-1.0f, 0.0f));
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    if (termEnter || clicked)
+    if (termEnter || firstEnter || lastEnter || clicked)
         calculateSum();
 }
 
@@ -178,13 +238,11 @@ void GuidedWindow::drawSeries(Console &console, Graph &graph, bool &showGraph,
     auto analyze = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
-        console.executeLine(guided::seriesCommand(form), graph, showGraph, vars);
-        result_ = "Series analysis requested; see Console for the result.";
-        error_.clear();
+        runCommand(guided::seriesCommand(form), console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -212,13 +270,13 @@ void GuidedWindow::drawIntegral(Console &console, Graph &graph, bool &showGraph,
         integralExpression_, IM_ARRAYSIZE(integralExpression_),
         ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextUnformatted("Lower and upper bounds");
-    ImGui::InputTextWithHint("##guided-integral-lower", "0 or -inf",
-                             integralLower_, IM_ARRAYSIZE(integralLower_),
-                             ImGuiInputTextFlags_EnterReturnsTrue);
+    const bool lowerEnter = ImGui::InputTextWithHint(
+        "##guided-integral-lower", "0 or -inf", integralLower_, IM_ARRAYSIZE(integralLower_),
+        ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    ImGui::InputTextWithHint("##guided-integral-upper", "1 or inf",
-                             integralUpper_, IM_ARRAYSIZE(integralUpper_),
-                             ImGuiInputTextFlags_EnterReturnsTrue);
+    const bool upperEnter = ImGui::InputTextWithHint(
+        "##guided-integral-upper", "1 or inf", integralUpper_, IM_ARRAYSIZE(integralUpper_),
+        ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextDisabled("Use inf or -inf for improper integrals.");
 
     if (preview.ok)
@@ -229,14 +287,12 @@ void GuidedWindow::drawIntegral(Console &console, Graph &graph, bool &showGraph,
     auto calculateIntegral = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
         const std::string command = guided::integralCommand(form);
-        console.executeLine(command, graph, showGraph, vars);
-        result_ = "Integral requested; see Console for the result.";
-        error_.clear();
+        runCommand(command, console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -245,7 +301,7 @@ void GuidedWindow::drawIntegral(Console &console, Graph &graph, bool &showGraph,
     const bool clicked = ImGui::Button("Calculate integral", ImVec2(-1.0f, 0.0f));
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    if (expressionEnter || clicked)
+    if (expressionEnter || lowerEnter || upperEnter || clicked)
         calculateIntegral();
 }
 
@@ -263,11 +319,13 @@ void GuidedWindow::drawSolve(Console &console, Graph &graph, bool &showGraph,
         "##guided-solve-expression", "e.g. x^2-2", solveExpression_,
         IM_ARRAYSIZE(solveExpression_), ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextUnformatted("Search interval");
-    ImGui::InputTextWithHint("##guided-solve-lower", "lower bound", solveLower_,
-                             IM_ARRAYSIZE(solveLower_));
+    const bool lowerEnter = ImGui::InputTextWithHint(
+        "##guided-solve-lower", "lower bound", solveLower_, IM_ARRAYSIZE(solveLower_),
+        ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    ImGui::InputTextWithHint("##guided-solve-upper", "upper bound", solveUpper_,
-                             IM_ARRAYSIZE(solveUpper_));
+    const bool upperEnter = ImGui::InputTextWithHint(
+        "##guided-solve-upper", "upper bound", solveUpper_, IM_ARRAYSIZE(solveUpper_),
+        ImGuiInputTextFlags_EnterReturnsTrue);
 
     if (preview.ok)
         ImGui::TextDisabled("Preview: %s = 0 on [%s, %s]", preview.expression.c_str(),
@@ -278,13 +336,11 @@ void GuidedWindow::drawSolve(Console &console, Graph &graph, bool &showGraph,
     auto solve = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
-        console.executeLine(guided::solveCommand(form), graph, showGraph, vars);
-        result_ = "Root search requested; see Console for the result.";
-        error_.clear();
+        runCommand(guided::solveCommand(form), console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -293,7 +349,7 @@ void GuidedWindow::drawSolve(Console &console, Graph &graph, bool &showGraph,
     const bool clicked = ImGui::Button("Find root", ImVec2(-1.0f, 0.0f));
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    if (expressionEnter || clicked)
+    if (expressionEnter || lowerEnter || upperEnter || clicked)
         solve();
 }
 
@@ -327,13 +383,11 @@ void GuidedWindow::drawDifferentiate(Console &console, Graph &graph, bool &showG
     auto differentiate = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
-        console.executeLine(guided::differentiateCommand(form), graph, showGraph, vars);
-        result_ = "Differentiation requested; see Console for the result.";
-        error_.clear();
+        runCommand(guided::differentiateCommand(form), console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -384,13 +438,11 @@ void GuidedWindow::drawOde(Console &console, Graph &graph, bool &showGraph,
     auto solve = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
-            result_.clear();
             return;
         }
-        console.executeLine(guided::odeCommand(form), graph, showGraph, vars);
-        result_ = "ODE solution requested; see Console and Graph for the result.";
-        error_.clear();
+        runCommand(guided::odeCommand(form), console, graph, showGraph, vars);
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -412,17 +464,26 @@ void GuidedWindow::drawCalculator(Console &console, Graph &graph, bool &showGrap
     form.right = right_;
     guided::Result preview = guided::makeCalculation(form);
 
-    ImGui::TextUnformatted("First value");
+    ImGui::TextUnformatted("Block calculator");
+    ImGui::TextDisabled("Build A -> operation -> B without typing a command.");
+    ImGui::TextUnformatted("BLOCK 1  Left value (A)");
+    ImGui::BeginChild("##guided-left-block", ImVec2(0.0f, 58.0f), true);
     const bool leftEnter = ImGui::InputTextWithHint(
         "##guided-left", "e.g. 2 or 1+2", left_, IM_ARRAYSIZE(left_),
         ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::TextUnformatted("Operation");
+    ImGui::EndChild();
+    ImGui::TextUnformatted("BLOCK 2  Operation");
+    ImGui::BeginChild("##guided-operation-block", ImVec2(0.0f, 58.0f), true);
     const char *operations[] = {"Add (+)", "Subtract (-)", "Multiply (*)", "Divide (/)"};
     ImGui::Combo("##guided-operation", &operation_, operations, 4);
-    ImGui::TextUnformatted("Second value");
+    ImGui::EndChild();
+    ImGui::TextUnformatted("BLOCK 3  Right value (B)");
+    ImGui::BeginChild("##guided-right-block", ImVec2(0.0f, 58.0f), true);
     const bool rightEnter = ImGui::InputTextWithHint(
         "##guided-right", "e.g. 3 or 2*4", right_, IM_ARRAYSIZE(right_),
         ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::EndChild();
+    ImGui::TextDisabled("Output = A operation B");
 
     if (preview.ok)
         ImGui::TextDisabled("Preview: %s", preview.expression.c_str());
@@ -432,21 +493,26 @@ void GuidedWindow::drawCalculator(Console &console, Graph &graph, bool &showGrap
     auto calculate = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
             return;
         }
         math::Value value = math::evaluateExpression(preview.expression, vars.complexes());
         if (!value.ok)
         {
+            clearFeedback();
             error_ = value.error;
-            result_.clear();
             return;
         }
         // Use the normal console path as well, so ans, logs and daemon state
         // behave exactly as they do for a typed expression.
-        console.executeLine(preview.expression, graph, showGraph, vars);
+        runCommand(preview.expression, console, graph, showGraph, vars);
+        if (!error_.empty())
+        {
+            result_.clear();
+            return;
+        }
         result_ = "Result: " + math::formatComplex(value.number, value.imag);
-        error_.clear();
     };
 
     ImGui::BeginDisabled(!preview.ok);
@@ -455,7 +521,7 @@ void GuidedWindow::drawCalculator(Console &console, Graph &graph, bool &showGrap
     const bool clicked = ImGui::Button("Calculate", ImVec2(-1.0f, 0.0f));
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    if ((leftEnter || rightEnter || clicked) && preview.ok)
+    if (leftEnter || rightEnter || clicked)
         calculate();
 }
 
@@ -472,9 +538,11 @@ void GuidedWindow::drawGraphForm(Console &console, Graph &graph, bool &showGraph
         "##guided-function", "e.g. sin(x) or x^2", function_, IM_ARRAYSIZE(function_),
         ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextUnformatted("X range");
-    ImGui::InputDouble("##guided-xmin", &xMin_, 0.1, 1.0, "%.6g");
+    const bool xMinEnter = ImGui::InputDouble(
+        "##guided-xmin", &xMin_, 0.1, 1.0, "%.6g", ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    ImGui::InputDouble("##guided-xmax", &xMax_, 0.1, 1.0, "%.6g");
+    const bool xMaxEnter = ImGui::InputDouble(
+        "##guided-xmax", &xMax_, 0.1, 1.0, "%.6g", ImGuiInputTextFlags_EnterReturnsTrue);
 
     if (preview.ok)
         ImGui::TextDisabled("Preview: y = %s", preview.expression.c_str());
@@ -484,16 +552,18 @@ void GuidedWindow::drawGraphForm(Console &console, Graph &graph, bool &showGraph
     auto plot = [&]() {
         if (!preview.ok)
         {
+            clearFeedback();
             error_ = preview.error;
             return;
         }
         std::string graphError;
         if (!graph.setExpression(preview.expression, graphError))
         {
+            clearFeedback();
             error_ = graphError;
-            result_.clear();
             return;
         }
+        clearFeedback();
         graph.setXRange(form.xMin, form.xMax);
         showGraph = true;
         console.loggerRef().log("guided> :plot " + preview.expression + " \n",
@@ -508,6 +578,6 @@ void GuidedWindow::drawGraphForm(Console &console, Graph &graph, bool &showGraph
     const bool clicked = ImGui::Button("Plot function", ImVec2(-1.0f, 0.0f));
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    if ((functionEnter || clicked) && preview.ok)
+    if (functionEnter || xMinEnter || xMaxEnter || clicked)
         plot();
 }

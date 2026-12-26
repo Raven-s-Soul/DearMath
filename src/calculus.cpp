@@ -141,6 +141,11 @@ Result findRoot(const std::function<double(double)> &f, double a, double b,
 Result integrate(const std::function<double(double)> &f, double a, double b, int n)
 {
     Result r;
+    if (!finitePair(a, b))
+    {
+        r.error = "integral bounds must be finite; use the improper solver";
+        return r;
+    }
     if (a == b)
     {
         r.ok = true;
@@ -169,8 +174,14 @@ Result integrate(const std::function<double(double)> &f, double a, double b, int
         }
         sum += v * ((i % 2 == 0) ? 2.0 : 4.0);
     }
+    const double value = sum * h / 3.0;
+    if (!std::isfinite(value))
+    {
+        r.error = "integral is not finite";
+        return r;
+    }
     r.ok = true;
-    r.value = sum * h / 3.0;
+    r.value = value;
     return r;
 }
 

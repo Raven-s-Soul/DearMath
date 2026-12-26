@@ -38,11 +38,34 @@ const ImVec4 colInfo(0.40f, 0.80f, 1.00f, 1.0f);   // command feedback
 
 std::string trim(const std::string &s)
 {
-    size_t b = s.find_first_not_of(" \t\r\n");
-    if (b == std::string::npos)
-        return "";
-    size_t e = s.find_last_not_of(" \t\r\n");
-    return s.substr(b, e - b + 1);
+    size_t first = 0;
+    size_t last = s.size();
+    while (first < last && std::isspace(static_cast<unsigned char>(s[first])))
+        ++first;
+    while (last > first && std::isspace(static_cast<unsigned char>(s[last - 1])))
+        --last;
+    return s.substr(first, last - first);
+}
+
+double evalAnalysis(const math::Expression &expression, double x)
+{
+    bool ok = false;
+    const double value = expression.evaluate(x, ok);
+    return ok && std::isfinite(value) ? value : std::numeric_limits<double>::quiet_NaN();
+}
+
+double evalAnalysis(const math::Expression &expression, double x, double y)
+{
+    bool ok = false;
+    const double value = expression.evaluate(x, y, ok);
+    return ok && std::isfinite(value) ? value : std::numeric_limits<double>::quiet_NaN();
+}
+
+double evalAnalysis(const math::Expression &expression, double x, double y, double v)
+{
+    bool ok = false;
+    const double value = expression.evaluate(x, y, v, ok);
+    return ok && std::isfinite(value) ? value : std::numeric_limits<double>::quiet_NaN();
 }
 
 bool isName(const std::string &s)
@@ -65,11 +88,23 @@ bool isReservedName(const std::string &s)
     return s == "i";
 }
 
+bool parseNumberToken(const std::string &token, double &value, bool allowInfinity)
+{
+    if (token.empty())
+        return false;
+    char *end = nullptr;
+    value = std::strtod(token.c_str(), &end);
+    if (end == token.c_str() || *end != '\0' || std::isnan(value))
+        return false;
+    return allowInfinity || std::isfinite(value);
+}
+
 // Split "<expr> a b c": takes exactly 'count' whitespace-separated numbers
 // from the end; whatever is left (kept verbatim, spaces rejoined) is the
 // expression. Fails if any of the trailing tokens is not a plain number.
 bool splitTrailingNumbers(const std::string &line, size_t count,
-                          std::string &expr, std::vector<double> &nums)
+                          std::string &expr, std::vector<double> &nums,
+                          bool allowInfinity = false)
 {
     std::vector<std::string> toks;
     std::istringstream iss(line);
@@ -82,9 +117,8 @@ bool splitTrailingNumbers(const std::string &line, size_t count,
     nums.clear();
     for (size_t i = toks.size() - count; i < toks.size(); ++i)
     {
-        char *end = nullptr;
-        double v = std::strtod(toks[i].c_str(), &end);
-        if (!end || *end != '\0' || !std::isfinite(v))
+        double v = 0.0;
+        if (!parseNumberToken(toks[i], v, allowInfinity))
             return false;
         nums.push_back(v);
     }
@@ -884,7 +918,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         }
         std::vector<calc::RootStep> tr;
         calc::Result r = calc::findRoot(
-            [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1], &tr);
+            [&](double x) { return evalAnalysis(e, x); }, p[0], p[1], &tr);
         for (size_t si = 0; si < tr.size(); ++si)
 {
     // Long bisections: show head + tail so the trace stays readable.
@@ -1131,15 +1165,15 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
             logger.log(out, colError);
             return;
         }
-        auto parTok = [](const std::string &s) -> double
+        double a = 0.0;
+        double b = 0.0;
+        if (!parseNumberToken(ta, a, true) || !parseNumberToken(tb, b, true))
         {
-            if (s == "inf" || s == "+inf")
-                return std::numeric_limits<double>::infinity();
-            if (s == "-inf")
-                return -std::numeric_limits<double>::infinity();
-            return std::atof(s.c_str());
-        };
-        imp::Trace t = imp::improperSteps(trim(rest), parTok(ta), parTok(tb));
+            out += "Improper integral bounds must be numbers, inf or -inf \n";
+            logger.log(out, colError);
+            return;
+        }
+        imp::Trace t = imp::improperSteps(trim(rest), a, b);
         for (const auto &st : t.steps)
             logger.logMath(st.text + " ", st.latex, std::string(), colResult);
         if (!t.ok)
@@ -1357,7 +1391,8 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
                                           : 2;
         std::string expr;
         std::vector<double> p;
-        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), need, expr, p))
+        if (!splitTrailingNumbers(trim(input.substr(cmd.size())), need, expr, p,
+                                  cmd == ":int"))
         {
             if (cmd == ":solve")
                 out += "Usage: :solve <expr(x)> <a> <b>   (root of expr in [a,b]) \n";
@@ -1410,6 +1445,20 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
             return;
         }
 
+        if (cmd == ":int" && (!std::isfinite(p[0]) || !std::isfinite(p[1])))
+        {
+            auto boundToken = [](double value) -> std::string
+            {
+                if (std::isinf(value))
+                    return value < 0.0 ? "-inf" : "inf";
+                return math::formatNumber(value);
+            };
+            handleCommand(":improper " + boundToken(p[0]) + " " + boundToken(p[1]) +
+                              " " + expr,
+                          graph, showGraph, vars);
+            return;
+        }
+
         math::Expression e;
         std::string error;
         if (!e.compile(expr, true, &vars.values(), error))
@@ -1433,7 +1482,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
             const long long first = static_cast<long long>(p[0]);
             const long long last = static_cast<long long>(p[1]);
             calc::SumResult r = calc::summation(
-                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, first, last);
+                [&](double x) { return evalAnalysis(e, x); }, first, last);
             if (r.ok)
             {
                 vars.set("ans", r.value, true);
@@ -1455,7 +1504,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         if (cmd == ":solve")
         {
             calc::Result r = calc::findRoot(
-                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1]);
+                [&](double x) { return evalAnalysis(e, x); }, p[0], p[1]);
             if (r.ok)
             {
                 vars.set("ans", r.value, true);
@@ -1474,7 +1523,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         if (cmd == ":int")
         {
             calc::Result r = calc::integrate(
-                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0], p[1]);
+                [&](double x) { return evalAnalysis(e, x); }, p[0], p[1]);
             if (r.ok)
             {
                 vars.set("ans", r.value, true);
@@ -1496,7 +1545,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         if (cmd == ":diff")
         {
             calc::Result r = calc::derivative(
-                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, p[0]);
+                [&](double x) { return evalAnalysis(e, x); }, p[0]);
             if (r.ok)
             {
                 vars.set("ans", r.value, true);
@@ -1517,7 +1566,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         }
 
         // :ode expr x0 y0 x1 h  |  :ode45 expr x0 y0 x1 (adaptive RK45)
-        auto odeF = [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); };
+        auto odeF = [&](double x, double y) { return evalAnalysis(e, x, y); };
         calc::OdeResult o =
             (cmd == ":ode45")
                 ? calc::solveOdeRK45(odeF, p[0], p[1], p[2])
@@ -1587,7 +1636,7 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
 
         double finalV = 0.0;
         calc::OdeResult o = calc::solveOde2(
-            [&](double x, double y, double v) { bool ok = true; return e.evaluate(x, y, v, ok); },
+            [&](double x, double y, double v) { return evalAnalysis(e, x, y, v); },
             p[0], p[1], p[2], p[3], p[4], finalV);
         if (!o.ok)
         {

@@ -6,6 +6,7 @@
 #include "vars.h"
 
 #include <string>
+#include <vector>
 
 // A task-based human interface. It builds expressions with the UI-free guided
 // model and delegates evaluation/plotting to the existing Console and Graph.
@@ -27,6 +28,16 @@ private:
     void drawCalculator(Console &console, Graph &graph, bool &showGraph,
                         VarStore &vars);
     void drawGraphForm(Console &console, Graph &graph, bool &showGraph);
+    void runCommand(const std::string &command, Console &console, Graph &graph,
+                    bool &showGraph, VarStore &vars);
+    void clearFeedback();
+    void drawSteps();
+
+    struct StepLine
+    {
+        std::string text;
+        ImVec4 color;
+    };
 
     char sumTerm_[256] = "x^2";
     int sumFirst_ = 1;
@@ -47,9 +58,11 @@ private:
     char left_[128] = "";
     char right_[128] = "";
     int operation_ = 0;
+    int task_ = 0;
     char function_[256] = "";
     double xMin_ = -10.0;
     double xMax_ = 10.0;
     std::string error_;
     std::string result_;
+    std::vector<StepLine> steps_;
 };

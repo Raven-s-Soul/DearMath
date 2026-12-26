@@ -6,13 +6,16 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 
 ### Guided, human-friendly interface (top priority — user request)
 Status 2026-12-26: Sum, Series, Integral, Solve, Differentiate and ODE forms implemented;
-the broader visual/UX redesign and system guided tasks remain open.
+the two-column block palette and numeric validation are implemented; system guided
+tasks and remaining visual polish across other windows remain open.
 - ✔ UI-free guided-form model with labeled Sum, Series, Integral, Solve,
   Differentiate, ODE and Graph fields, validation, automatic expression previews
   and no LaTeX requirement.
-- ✔ Guided ImGui window with Sum, Series and Integral as the primary tabs, Solve,
-  Differentiate and ODE alongside them, primary actions and field-adjacent status
-  messages; Calculator is advanced/secondary.
+- ✔ Guided ImGui window with a two-column block palette for Sum, Series, Integral,
+  Solve, Differentiate, ODE, Graph and Block calculator; the selected form shows
+  primary actions, result and steps. Calculator remains advanced/secondary.
+- ✔ Numeric guided fields use full-token validation: malformed values, NaN and
+  infinite values are rejected, except that integral bounds may use `inf`/`-inf`.
 - ✔ Finite-sum engine with inclusive bounds, validation, a term cap and
   non-finite-result checks; shared by GUI, CLI and tests.
 - ✔ Shared console command `:sum <term> <first> <last>` and machine-readable
@@ -22,8 +25,9 @@ the broader visual/UX redesign and system guided tasks remain open.
 - ✔ Integral form reuses the existing `:int` command and supports `inf`/`-inf`.
 - ✔ ODE form reuses adaptive `:ode45` and maps to `--json --ode`; the solution
   trajectory is plotted in Graph.
-- ✘ Complete the broader visual redesign: clearer hierarchy, spacing, readable
-  controls and a consistently intuitive layout across all windows.
+- ✘ Complete the remaining visual polish across all windows: clearer hierarchy,
+  spacing and readable controls. The Guided block palette and graph tick
+  readability updates are implemented.
 - ✘ Reduce reliance on guides further: the interface itself should explain what
   to do next for every task.
 - ✔ Extend the form pattern to Solve, Differentiate, Series and ODE; Integral is

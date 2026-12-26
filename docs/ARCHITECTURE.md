@@ -22,9 +22,9 @@ vars.h              VarStore: typed name -> scalar|matrix, provenance
                     (user vs auto), version counter (graph watches it).
 console.cpp/.h      GUI console widget: assignments, :commands. Wires
                     VarStore + matrix + calc together.
-guided_window.cpp/.h task-based ImGui forms (Sum + Series + Integral + Solve +
-                    Differentiate + ODE + Graph, with Calculator as an advanced
-                    tab), delegating to the shared engine, Console and Graph.
+guided_window.cpp/.h task-based ImGui forms with a two-column block palette
+                    (Sum, Series, Integral, Solve, Differentiate, ODE, Graph and
+                    Block calculator), delegating to the shared engine, Console and Graph.
 graph.cpp/.h        plot window; re-compiles when VarStore.version changes.
 variables.cpp/.h    Variables window (scalar popup edit / matrix cell grid).
 cli/main_cli.cpp    same engine without ImGui/GLFW; --json for machines.
@@ -87,15 +87,19 @@ locally -> green -> commit.
   `std::numeric_limits<double>::quiet_NaN()`.
 - Number formatting: `math::formatNumber` / `math::formatComplex` everywhere
   (console, graph labels, CLI) — never hand-roll %.10g again.
+- Guided numeric fields must consume the complete token; never use `atof`-style
+  fallback that silently turns malformed input into zero.
 - Every engine feature lands with a unit test first (tests are the spec).
 - CLI --json output must stay valid JSON per line in ALL paths, errors
   included (an agent parses it; see `emitJson`).
 
 ## Interface surfaces (human / machine)
 
-- Human: GUI (ImGui docking, tiled layout) with the Guided Sum, Series, Integral,
-  Solve, Differentiate, ODE and Graph forms, plus the interactive CLI REPL and the
-  advanced console.
+- Human: GUI (ImGui docking, tiled layout) with a two-column Guided block palette
+  for Sum, Series, Integral, Solve, Differentiate, ODE, Graph and Block calculator.
+  Numeric fields use full-token validation; finite forms reject malformed or
+  non-finite values, while integral bounds also accept `inf`/`-inf`. The interactive
+  CLI REPL and advanced console remain available.
 - Machine: `DearMathCLI --json "expr"` (one-shot) and `--json -`
   (stdin batch, one JSON object per line; nonzero exit on any error). Guided
   forms are available as `--json --calc <left> <op> <right>` and

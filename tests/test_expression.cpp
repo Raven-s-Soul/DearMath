@@ -469,10 +469,13 @@ int main()
         bool intPoly = i2.ok && closeTo(i2.value, 1.0 / 3.0, 1e-8);
         calc::Result i3 = calc::integrate([](double x) { return 1.0 / (x - 0.5); }, 0.0, 1.0);
         bool intSingular = !i3.ok;
-        if (!intSin || !intPoly || !intSingular)
+        calc::Result iInfinite = calc::integrate(
+            [](double) { return 1.0; }, 0.0, std::numeric_limits<double>::infinity());
+        bool intInfiniteRejected = !iInfinite.ok;
+        if (!intSin || !intPoly || !intSingular || !intInfiniteRejected)
         {
-            std::printf("FAIL  integration (sin=%d poly=%d singular_rejected=%d)\n",
-                        intSin, intPoly, intSingular);
+            std::printf("FAIL  integration (sin=%d poly=%d singular_rejected=%d infinite_rejected=%d)\n",
+                        intSin, intPoly, intSingular, intInfiniteRejected);
             ++failures;
         }
         else

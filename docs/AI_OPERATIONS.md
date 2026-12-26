@@ -22,10 +22,10 @@ paths instead of creating a parallel implementation.
 
 - `src/expression.cpp/.h`: tokenizer, parser, AST, evaluation and symbolic math.
 - `src/guided.cpp/.h`: UI-free validation/expression building for guided forms.
-- `src/guided_window.cpp/.h`: ImGui Sum, Series, Integral, Solve, Differentiate,
-  ODE and Graph forms, with the simple Calculator kept as an advanced tab; they
-  delegate to the existing engine, Console and Graph rather than duplicating
-  math logic.
+- `src/guided_window.cpp/.h`: ImGui forms with a two-column block palette for
+  Sum, Series, Integral, Solve, Differentiate, ODE, Graph and Block calculator;
+  the simple Calculator block remains secondary. They delegate to the existing
+  engine, Console and Graph rather than duplicating math logic.
 - `src/matrix.cpp/.h`: vectors, matrices and the matrix expression layer.
 - `src/calculus.cpp/.h`: finite sums, roots, integration, derivatives and ODE solvers.
 - `src/series.cpp/.h`: infinite-series convergence analysis; accepts either `n`
@@ -90,6 +90,10 @@ both `n` and `x` are accepted as the integer index.
 The ODE guided form uses `:ode45 <f(x,y)> <x0> <y0> <x1>` in the console and
 `--json --ode <x0> <y0> <x1> <f(x,y)>` headlessly; both use adaptive RK45 and
 plot the solution trajectory in the GUI.
+
+Guided numeric fields require complete numeric tokens. Finite forms reject
+malformed values, NaN and infinity; integral bounds additionally accept `inf`
+and `-inf` and route those cases to the improper-integral solver.
 
 Read a batch from stdin or use the interactive/script REPL for assignments and
 stateful commands:

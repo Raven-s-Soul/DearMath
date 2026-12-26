@@ -183,6 +183,17 @@ std::string jsonNumber(double v)
     return buf;
 }
 
+bool parseAnalysisNumber(const char *text, double &value, bool allowInfinity = false)
+{
+    if (!text || !*text)
+        return false;
+    char *end = nullptr;
+    value = std::strtod(text, &end);
+    if (end == text || *end != '\0' || std::isnan(value))
+        return false;
+    return allowInfinity || std::isfinite(value);
+}
+
 void emitJson(const std::string &input, const char *kind, const math::Value &v)
 {
     std::printf("{\"ok\":%s,\"input\":\"%s\",\"kind\":\"%s\"",
@@ -662,6 +673,7 @@ int main(int argc, char **argv)
     bool diffStepsMode = false; // --diffsteps: differentiation rule by rule
     int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
     double analysisArg[3] = {0.0, 0.0, 0.0};
+    std::string analysisError;
     float texSize = 28.0f;
     plot::Range plotRange;
     bool haveRange = false;
@@ -890,8 +902,12 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--int") == 0 && i + 2 < argc)
         {
             analysisKind = 1;
-            analysisArg[0] = std::atof(argv[++i]);
-            analysisArg[1] = std::atof(argv[++i]);
+            const char *lower = argv[++i];
+            const char *upper = argv[++i];
+            const bool lowerOk = parseAnalysisNumber(lower, analysisArg[0]);
+            const bool upperOk = parseAnalysisNumber(upper, analysisArg[1]);
+            if (!lowerOk || !upperOk)
+                analysisError = "Integral bounds must be finite numbers; use --improper for infinite bounds";
             continue;
         }
         if (std::strcmp(argv[i], "--deriv") == 0 && i + 1 < argc)
@@ -1116,15 +1132,20 @@ int main(int argc, char **argv)
         }
         else if (std::strcmp(serKind, "improper") == 0)
         {
-            auto parTok = [](const std::string &s) -> double
+            double lower = 0.0;
+            double upper = 0.0;
+            if (!parseAnalysisNumber(serArg[0].c_str(), lower, true) ||
+                !parseAnalysisNumber(serArg[1].c_str(), upper, true))
             {
-                if (s == "inf" || s == "+inf")
-                    return std::numeric_limits<double>::infinity();
-                if (s == "-inf")
-                    return -std::numeric_limits<double>::infinity();
-                return std::atof(s.c_str());
-            };
-            st2 = imp::improperSteps(serArg[2], parTok(serArg[0]), parTok(serArg[1]));
+                const std::string error = "Improper integral bounds must be numbers, inf or -inf";
+                if (g_json)
+                    std::printf("{\"ok\":false,\"kind\":\"improper\",\"error\":\"%s\"}\n",
+                                jsonEscape(error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", error.c_str());
+                return 1;
+            }
+            st2 = imp::improperSteps(serArg[2], lower, upper);
         }
         else
         {
@@ -1448,6 +1469,16 @@ int main(int argc, char **argv)
             return 0;
         }
 
+        if (analysisKind == 1 && !analysisError.empty())
+        {
+            if (g_json)
+                std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"integral\",\"error\":\"%s\"}\n",
+                            jsonEscape(expr).c_str(), jsonEscape(analysisError).c_str());
+            else
+                std::fprintf(stderr, "%s\n", analysisError.c_str());
+            return 1;
+        }
+
         if (analysisKind == 3)
         {
             // --ode x0 y0 x1 "<f(x,y)>": adaptive RK45 initial value problem.
@@ -1462,28 +1493,37 @@ int main(int argc, char **argv)
                     std::fprintf(stderr, "%s\n", serr.c_str());
                 return 1;
             }
-            auto f = [&](double x, double y) { bool ok = true; return e.evaluate(x, y, ok); };
+            auto f = [&](double x, double y)
+            {
+                bool ok = false;
+                const double value = e.evaluate(x, y, ok);
+                return ok ? value : std::numeric_limits<double>::quiet_NaN();
+            };
             calc::OdeResult sol = calc::solveOdeRK45(f, analysisArg[0], analysisArg[1], analysisArg[2]);
+            const bool odeOk = sol.ok && std::isfinite(sol.value);
+            const std::string odeError = !sol.error.empty()
+                                             ? sol.error
+                                             : (sol.ok ? "ODE result is not finite" : "ODE solver failed");
             if (g_json)
             {
-                if (sol.error.empty())
+                if (odeOk)
                     std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"ode\",\"value\":%s,\"steps\":%d}\n",
-                                jsonEscape(expr).c_str(), math::formatNumber(sol.value).c_str(),
+                                jsonEscape(expr).c_str(), jsonNumber(sol.value).c_str(),
                                 (int)sol.points.size());
                 else
                     std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"ode\",\"error\":\"%s\"}\n",
-                                jsonEscape(expr).c_str(), jsonEscape(sol.error).c_str());
+                                jsonEscape(expr).c_str(), jsonEscape(odeError).c_str());
             }
             else
             {
-                if (sol.error.empty())
+                if (odeOk)
                     std::printf("y(%s) = %s  (%d adaptive steps)\n",
                                 math::formatNumber(analysisArg[2]).c_str(),
                                 math::formatNumber(sol.value).c_str(), (int)sol.points.size());
                 else
-                    std::fprintf(stderr, "%s\n", sol.error.c_str());
+                    std::fprintf(stderr, "%s\n", odeError.c_str());
             }
-            return sol.error.empty() ? 0 : 1;
+            return odeOk ? 0 : 1;
         }
 
         if (analysisKind >= 0)
@@ -1502,8 +1542,9 @@ int main(int argc, char **argv)
             }
             auto f = [&](double x)
             {
-                bool ok = true;
-                return e.evaluate(x, ok);
+                bool ok = false;
+                const double value = e.evaluate(x, ok);
+                return ok ? value : std::numeric_limits<double>::quiet_NaN();
             };
             calc::Result r;
             const char *kindName = "root";
@@ -1519,24 +1560,29 @@ int main(int argc, char **argv)
                 kindName = "derivative";
                 r = calc::derivative(f, analysisArg[0]);
             }
+            const bool resultOk = r.ok && std::isfinite(r.value);
+            const std::string resultError = r.error.empty() && r.ok
+                                                ? std::string(kindName) + " result is not finite"
+                                                : r.error;
             if (g_json)
             {
-                if (r.ok)
+                if (resultOk)
                     std::printf("{\"ok\":true,\"input\":\"%s\",\"kind\":\"%s\",\"value\":%s}\n",
                                 jsonEscape(expr).c_str(), kindName,
-                                math::formatNumber(r.value).c_str());
+                                jsonNumber(r.value).c_str());
                 else
                     std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"%s\",\"error\":\"%s\"}\n",
-                                jsonEscape(expr).c_str(), kindName, jsonEscape(r.error).c_str());
+                                jsonEscape(expr).c_str(), kindName,
+                                jsonEscape(resultError).c_str());
             }
             else
             {
-                if (r.ok)
+                if (resultOk)
                     std::printf("%s = %s\n", kindName, math::formatNumber(r.value).c_str());
                 else
-                    std::fprintf(stderr, "%s\n", r.error.c_str());
+                    std::fprintf(stderr, "%s\n", resultError.c_str());
             }
-            return r.ok ? 0 : 1;
+            return resultOk ? 0 : 1;
         }
 
         if (bdfMode)

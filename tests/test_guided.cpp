@@ -79,6 +79,11 @@ int main()
           "integral form accepts an expression and both bounds");
     check(guided::integralCommand(integralForm) == ":int x^2 0 1",
           "integral form builds the existing console command");
+    integralForm.expression = "1/x^2";
+    integralForm.lower = "1";
+    integralForm.upper = "inf";
+    check(guided::integralCommand(integralForm) == ":improper 1 inf 1/x^2",
+          "infinite integral bounds use the step-by-step improper solver");
     integralForm.expression.clear();
     integralPreview = guided::makeIntegral(integralForm);
     check(!integralPreview.ok && !integralPreview.error.empty(),
@@ -88,6 +93,12 @@ int main()
     integralPreview = guided::makeIntegral(integralForm);
     check(!integralPreview.ok && !integralPreview.error.empty(),
           "empty integral lower bound returns a useful error");
+    integralForm.expression = "x";
+    integralForm.lower = "abc";
+    integralForm.upper = "1";
+    integralPreview = guided::makeIntegral(integralForm);
+    check(!integralPreview.ok && !integralPreview.error.empty(),
+          "non-numeric integral bounds return a useful error");
 
     guided::SolveForm solveForm;
     solveForm.expression = "x^2-2";
@@ -100,6 +111,10 @@ int main()
     solvePreview = guided::makeSolve(solveForm);
     check(!solvePreview.ok && !solvePreview.error.empty(),
           "empty solve lower bound returns a useful error");
+    solveForm.lower = "abc";
+    solvePreview = guided::makeSolve(solveForm);
+    check(!solvePreview.ok && !solvePreview.error.empty(),
+          "non-numeric solve bounds return a useful error");
 
     guided::DifferentiateForm differentiateForm;
     differentiateForm.expression = "x^3";
@@ -108,6 +123,10 @@ int main()
     check(differentiatePreview.ok &&
               guided::differentiateCommand(differentiateForm) == ":diff x^3 2",
           "differentiate form builds a numeric derivative command");
+    differentiateForm.point = "abc";
+    differentiatePreview = guided::makeDifferentiate(differentiateForm);
+    check(!differentiatePreview.ok && !differentiatePreview.error.empty(),
+          "non-numeric derivative point returns a useful error");
     differentiateForm.point.clear();
     check(guided::differentiateCommand(differentiateForm) == ":diff x^3",
           "empty differentiate point selects the symbolic command");
@@ -147,6 +166,43 @@ int main()
     odePreview = guided::makeOde(odeForm);
     check(!odePreview.ok && !odePreview.error.empty(),
           "empty ODE final point returns a useful error");
+    odeForm.x1 = "1";
+    odeForm.x0 = "abc";
+    odePreview = guided::makeOde(odeForm);
+    check(!odePreview.ok && !odePreview.error.empty(),
+          "non-numeric ODE point returns a useful error");
+
+    integralForm.expression = "x";
+    integralForm.lower = "1x";
+    integralForm.upper = "1";
+    integralPreview = guided::makeIntegral(integralForm);
+    check(!integralPreview.ok && !integralPreview.error.empty(),
+          "integral bounds reject trailing junk");
+    integralForm.lower = "-inf";
+    check(guided::makeIntegral(integralForm).ok &&
+              guided::integralCommand(integralForm) == ":improper -inf 1 x",
+          "negative infinite integral bounds use the improper solver");
+
+    solveForm.expression = "x^2-2";
+    solveForm.lower = "inf";
+    solveForm.upper = "3";
+    solvePreview = guided::makeSolve(solveForm);
+    check(!solvePreview.ok && !solvePreview.error.empty(),
+          "solve bounds reject infinite values");
+
+    differentiateForm.expression = "x^3";
+    differentiateForm.point = "nan";
+    differentiatePreview = guided::makeDifferentiate(differentiateForm);
+    check(!differentiatePreview.ok && !differentiatePreview.error.empty(),
+          "derivative point rejects NaN");
+
+    odeForm.expression = "-y";
+    odeForm.x0 = "0";
+    odeForm.y0 = "2x";
+    odeForm.x1 = "1";
+    odePreview = guided::makeOde(odeForm);
+    check(!odePreview.ok && !odePreview.error.empty(),
+          "ODE points reject trailing junk");
 
     guided::GraphForm graph;
     graph.function = "x^2";

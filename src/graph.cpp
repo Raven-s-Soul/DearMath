@@ -358,15 +358,17 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
         dl->PushClipRect(canvasPos, ImVec2(canvasPos.x + w, canvasPos.y + h), true);
 
         // Grid lines with labels.
-        double stepX = niceStep(xMax_ - xMin_, 10);
-        double stepY = niceStep(yMax_ - yMin_, 8);
+        double stepX = niceStep(xMax_ - xMin_, 6);
+        double stepY = niceStep(yMax_ - yMin_, 5);
         const float fontSize = ImGui::GetFontSize();
+        const float labelSize = fontSize * 1.35f;
+        const ImColor labelColor(1.0f, 1.0f, 1.0f, 0.82f);
 
         // Trig plots live on multiples of pi: exact labels, not 1.5708.
         PiStep pis{0, 1};
         if (trigMode_)
         {
-            pis = piStep(xMax_ - xMin_, 10);
+            pis = piStep(xMax_ - xMin_, 6);
             stepX = 3.14159265358979323846 * pis.num / pis.den;
         }
 
@@ -381,8 +383,9 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
                 std::string label = trigMode_
                     ? piLabel(std::llround(x / stepX), pis)
                     : math::formatNumber(x);
-                dl->AddText(ImVec2(sx + 3.0f, canvasPos.y + h - fontSize - 2.0f),
-                            ImColor(1.0f, 1.0f, 1.0f, 0.45f), label.c_str());
+                dl->AddText(ImGui::GetFont(), labelSize,
+                            ImVec2(sx + 3.0f, canvasPos.y + h - labelSize - 2.0f),
+                            labelColor, label.c_str());
             }
         }
         for (double y = std::ceil(yMin_ / stepY) * stepY; y <= yMax_; y += stepY)
@@ -392,8 +395,8 @@ void Graph::drawCanvas(const ImVec2 &canvasPos, const ImVec2 &canvasSize)
             dl->AddLine(ImVec2(canvasPos.x, sy), ImVec2(canvasPos.x + w, sy),
                         axis ? ImColor(1.0f, 1.0f, 1.0f, 0.35f) : ImColor(1.0f, 1.0f, 1.0f, 0.08f), axis ? 1.5f : 1.0f);
             if (!axis && std::fabs(y) > stepY * 0.01)
-                dl->AddText(ImVec2(canvasPos.x + 3.0f, sy + 2.0f),
-                            ImColor(1.0f, 1.0f, 1.0f, 0.45f), math::formatNumber(y).c_str());
+                dl->AddText(ImGui::GetFont(), labelSize, ImVec2(canvasPos.x + 3.0f, sy + 2.0f),
+                            labelColor, math::formatNumber(y).c_str());
         }
 
         // Curve: break the path at NaN and at asymptote-sized jumps.
