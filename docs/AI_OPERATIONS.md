@@ -21,6 +21,9 @@ paths instead of creating a parallel implementation.
 ## Repository map
 
 - `src/expression.cpp/.h`: tokenizer, parser, AST, evaluation and symbolic math.
+- `src/guided.cpp/.h`: UI-free validation/expression building for guided forms.
+- `src/guided_window.cpp/.h`: ImGui Calculator and Graph forms; delegates to
+  the existing engine, Console and Graph rather than duplicating math logic.
 - `src/matrix.cpp/.h`: vectors, matrices and the matrix expression layer.
 - `src/calculus.cpp/.h`: roots, integration, derivatives and ODE solvers.
 - `src/vars.h`: shared typed variable store.
@@ -60,7 +63,12 @@ Evaluate one expression:
 ```sh
 DearMathCLI "2+3*4"
 DearMathCLI --json "(3+4*i)*(1-i)"
+DearMathCLI --json --calc "1+2" mul "3*4"
 ```
+
+The guided calculator operation accepts `add`, `sub`, `mul` and `div` (or the
+corresponding `+`, `-`, `*` and `/` symbols). It returns the usual scalar JSON
+value or a structured error.
 
 Read a batch from stdin or use the interactive/script REPL for assignments and
 stateful commands:

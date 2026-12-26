@@ -8,6 +8,8 @@ by running the commands shown.
 ```
 expression.cpp/.h   tokenizer, parser, AST, scalar + complex evaluation,
                     symbolic differentiation. UI-free. THE core.
+guided.cpp/.h       UI-free guided-form validation and expression building
+                    for the human Calculator/Graph forms; shared by GUI + CLI.
 matrix.cpp/.h       dense Matrix + its own small evaluator over named
                     matrices (matEval). Depends only on std. Console layer
                     routes vector/matrix literals here; the scalar engine
@@ -19,6 +21,8 @@ vars.h              VarStore: typed name -> scalar|matrix, provenance
                     (user vs auto), version counter (graph watches it).
 console.cpp/.h      GUI console widget: assignments, :commands. Wires
                     VarStore + matrix + calc together.
+guided_window.cpp/.h task-based ImGui forms (Calculator + Graph), delegating
+                    to the shared engine, Console and Graph.
 graph.cpp/.h        plot window; re-compiles when VarStore.version changes.
 variables.cpp/.h    Variables window (scalar popup edit / matrix cell grid).
 cli/main_cli.cpp    same engine without ImGui/GLFW; --json for machines.
@@ -87,9 +91,12 @@ locally -> green -> commit.
 
 ## Interface surfaces (human / machine)
 
-- Human: GUI (ImGui docking, tiled layout) and the interactive CLI REPL.
+- Human: GUI (ImGui docking, tiled layout) with the Guided Calculator and Graph
+  forms, plus the interactive CLI REPL and the advanced console.
 - Machine: `DearMathCLI --json "expr"` (one-shot) and `--json -`
-  (stdin batch, one JSON object per line; nonzero exit on any error).
+  (stdin batch, one JSON object per line; nonzero exit on any error). The
+  guided calculator form is also available as `--json --calc <left> <op> <right>`;
+  graph forms map to the existing `--plot` / `--range` modes.
 - Planned machine surface: localhost variable-store daemon with the
   line protocol in ROADMAP.md — keep that protocol line-based and
   stateless-per-command for the same reason.

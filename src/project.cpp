@@ -63,13 +63,13 @@ static void upgradeStaleIniLayout()
         version = buf;
         fclose(f);
     }
-    if (version.find("DearMathLayoutV3") != std::string::npos)
+    if (version.find("DearMathLayoutV4") != std::string::npos)
         return; // current version: keep the user's layout
     std::remove("imgui.ini");
     f = fopen("dearmath.layout", "wb");
     if (f != nullptr)
     {
-        fputs("DearMathLayoutV3\n", f);
+        fputs("DearMathLayoutV4\n", f);
         fclose(f);
     }
 }
@@ -243,23 +243,20 @@ void project::Update()
     ImGuiID dockId = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
 
     // First run (no dock layout stored yet): tile the main windows with
-    // no gaps — Graph on the right, Variables top-left, Logs mid-left,
-    // Console bottom-left.
+    // Guided on the left, Graph on the right, and Logs + Console in the middle.
     static bool layoutTried = false;
     if (!layoutTried)
     {
         layoutTried = true;
         if (!hasSavedDockLayout())
         {
-            // Three-column layout: Variables as a full-height vertical
-            // column on the left (many rows), Logs above the Console in the
-            // middle, Graph on the right.
-            ImGuiID varsPane = 0, rest = 0, graphPane = 0, centerCol = 0,
+            ImGuiID guidedPane = 0, rest = 0, graphPane = 0, centerCol = 0,
                     logsPane = 0, consolePane = 0;
-            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Left, 0.24f, &varsPane, &rest);
-            ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, 0.48f, &graphPane, &centerCol);
-            ImGui::DockBuilderSplitNode(centerCol, ImGuiDir_Down, 0.42f, &consolePane, &logsPane);
-            ImGui::DockBuilderDockWindow("Variables", varsPane);
+            ImGui::DockBuilderSplitNode(dockId, ImGuiDir_Left, 0.30f, &guidedPane, &rest);
+            ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, 0.52f, &graphPane, &centerCol);
+            ImGui::DockBuilderSplitNode(centerCol, ImGuiDir_Down, 0.38f, &consolePane, &logsPane);
+            ImGui::DockBuilderDockWindow("Guided", guidedPane);
+            ImGui::DockBuilderDockWindow("Variables", guidedPane);
             ImGui::DockBuilderDockWindow("Graph", graphPane);
             ImGui::DockBuilderDockWindow("Logs", logsPane);
             ImGui::DockBuilderDockWindow("Console", consolePane);
@@ -271,9 +268,10 @@ void project::Update()
     static bool isLoggerOn = true;
     static bool isAboutOn = false;
     static bool isGraphOn = true;
-    static bool isVariablesOn = true;
+    static bool isVariablesOn = false;
+    static bool isGuidedOn = true;
 
-    MenuBar(isConsoleOn, isLoggerOn, isAboutOn, isGraphOn, isVariablesOn);
+    MenuBar(isConsoleOn, isLoggerOn, isAboutOn, isGraphOn, isVariablesOn, isGuidedOn);
 
     if (isAboutOn)
     {
@@ -286,6 +284,11 @@ void project::Update()
     if (isGraphOn)
     {
         graph.draw(&isGraphOn);
+    }
+
+    if (isGuidedOn)
+    {
+        guided.draw(console, graph, isGraphOn, vars, &isGuidedOn);
     }
 
     if (isVariablesOn)

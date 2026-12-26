@@ -87,6 +87,8 @@ file(COPY ${DEARMATH_TEX_FONTS} DESTINATION ${PROJECT_BINARY_DIR}/fonts)
 add_library(dearmath_engine STATIC
     src/expression.cpp
     src/expression.h
+    src/guided.cpp
+    src/guided.h
     src/matrix.cpp
     src/matrix.h
     src/calculus.cpp
@@ -139,7 +141,18 @@ add_executable(test_expression
 )
 target_link_libraries(test_expression PRIVATE dearmath_engine)
 add_test(NAME expression COMMAND test_expression)
+add_executable(test_guided
+    tests/test_guided.cpp
+)
+target_link_libraries(test_guided PRIVATE dearmath_engine)
+add_test(NAME guided COMMAND test_guided)
 add_test(NAME cli_smoke COMMAND DearMathCLI 2+3*4)
+add_test(NAME cli_guided_calc COMMAND DearMathCLI --json --calc 2 add 3)
+set_tests_properties(cli_guided_calc PROPERTIES PASS_REGULAR_EXPRESSION "\"real\":5")
+add_test(NAME cli_guided_calc_group COMMAND DearMathCLI --json --calc "1+2" mul "3*4")
+set_tests_properties(cli_guided_calc_group PROPERTIES PASS_REGULAR_EXPRESSION "\"real\":36")
+add_test(NAME cli_guided_calc_error COMMAND DearMathCLI --json --calc 2 pow 3)
+set_tests_properties(cli_guided_calc_error PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli_matrix COMMAND DearMathCLI --json "det([[2,0],[0,3]])")
 add_test(NAME cli_stats COMMAND DearMathCLI --json "mean([[2,4],[4,4],[5,5]])")
 add_test(NAME cli_plot COMMAND DearMathCLI --json --plot cli_plot_test.png "sin(x) * exp(-x/10)")

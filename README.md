@@ -4,6 +4,10 @@
 A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut/imgui), [GLFW](https://www.glfw.org) and [OpenGL](https://en.wikipedia.org/wiki/OpenGL). Planned features are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Features:
+•  **Guided workspace** — task-based Calculator and Graph forms with labeled
+    fields, automatic expression preview and no LaTeX requirement. The Guided
+    window is the default left pane; Console, CLI and Variables remain available
+    as advanced tools.
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
     - `:hold on` + `:plot cos(x)` — stack extra curves (own colour + legend) instead of replacing;
@@ -22,9 +26,10 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 •  **Logger window** — colored output log, copy-to-clipboard and save-to-file
 
-•  **Sane default layout** — first run tiles the windows with no gaps:
-    Graph on the right, Logs top-left, Console bottom-left. Everything is
-    dockable/undockable; delete `imgui.ini` to restore the default layout.
+•  **Sane default layout (V4)** — first run tiles Guided on the left, Graph on
+    the right, and Logs + Console in the middle. Variables is available as a tab
+    or from the Windows menu. Everything is dockable/undockable; delete
+    `imgui.ini` (or use the layout version marker) to restore the default.
 
 •  **Multi-Viewports** ([ImGui docking/multi-viewport](https://github.com/ocornut/imgui/wiki/Multi-Viewports)) — windows can be undocked to their own OS windows
 
@@ -78,6 +83,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 •  **CLI** (`DearMathCLI`) — same engine, no GUI dependency:
     ```
     DearMathCLI "2+3*4"          # one-shot: prints 14
+    DearMathCLI --json --calc "1+2" mul "3*4"  # guided calculator form
     DearMathCLI -                # script mode: read lines from stdin
     DearMathCLI                  # interactive REPL
     ```

@@ -8,6 +8,8 @@ add_executable(${PROJECT_NAME}
     console.h
     graph.cpp
     graph.h
+    guided_window.cpp
+    guided_window.h
     logger.cpp
     logger.h
     vars.h

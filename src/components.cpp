@@ -53,7 +53,7 @@ std::string getCurrentDateTime()
     return oss.str();
 }
 
-void MenuBar(bool &showConsole, bool &isLoggerOn, bool &isAboutOn, bool &showGraph, bool &showVariables)
+void MenuBar(bool &showConsole, bool &isLoggerOn, bool &isAboutOn, bool &showGraph, bool &showVariables, bool &showGuided)
 {
     if (ImGui::BeginMainMenuBar())
     {
@@ -69,6 +69,7 @@ void MenuBar(bool &showConsole, bool &isLoggerOn, bool &isAboutOn, bool &showGra
             ImGui::MenuItem("Logger", NULL, &isLoggerOn);
             ImGui::MenuItem("Graph", NULL, &showGraph);
             ImGui::MenuItem("Variables", NULL, &showVariables);
+            ImGui::MenuItem("Guided", NULL, &showGuided);
             ImGui::EndMenu();
         }
 

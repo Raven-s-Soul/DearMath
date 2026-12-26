@@ -27,6 +27,13 @@ public:
         autoFitY_ = false;
     }
 
+    // Change only the horizontal window, preserving the current Y view.
+    void setXRange(double x0, double x1)
+    {
+        xMin_ = x0;
+        xMax_ = x1;
+    }
+
     // Point at the shared variable store: values used by the plotted
     // expression are re-baked automatically whenever the store changes.
     void setVarStore(VarStore *store) { vars_ = store; }

@@ -8,6 +8,7 @@
 #include <thread>
 #include "console.h"
 #include "graph.h"
+#include "guided_window.h"
 #include "variables.h"
 
 // Global variable to track whether rendering should occur
@@ -30,6 +31,7 @@ private:
     ImVec4 clear_color;
     Console console;
     Graph graph;
+    GuidedWindow guided;
     VarStore vars;             // shared variable store (console + graph + window)
     VariablesWindow variables; // the Variables window itself
 

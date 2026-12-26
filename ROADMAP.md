@@ -5,23 +5,23 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 ## Planned features
 
 ### Guided, human-friendly interface (top priority — user request)
-- ✘ Redesign the GUI around intuitive, task-based forms instead of making the
-  console the only obvious way to use the app.
-- ✘ Provide block-like windows/forms with labeled fields at the points where
-  values are needed; fields should be easy to fill in and start empty when no
-  value is available.
-- ✘ Do not require the average user to know LaTeX or advanced expression
-  syntax. Math display must be generated automatically by the app.
-- ✘ Make the interface visually clearer: better hierarchy, spacing, readable
-  controls, obvious primary actions and results, and errors next to the relevant
-  field. The current dense multi-panel presentation is not the final UX.
-- ✘ Reduce reliance on guides and documentation: the interface itself should
-  explain what to do next.
-- ✘ Start with form-based Calculator and Graph screens, then extend the pattern
-  to Solve, Integrate and Differentiate.
-- ✘ Keep the console, CLI and JSON interfaces as advanced/machine surfaces;
-  the new human interface must reuse the existing engine rather than duplicate
-  math logic.
+Status 2026-12-26: first increment implemented; the full visual/UX redesign
+remains open.
+- ✔ UI-free guided-form model with labeled Calculator and Graph fields,
+  validation, automatic expression previews and no LaTeX requirement.
+- ✔ Guided ImGui window with Calculator and Graph tabs, primary actions and
+  field-adjacent status messages; it reuses the existing engine, Console and
+  Graph instead of duplicating math logic.
+- ✔ Machine-readable calculator operation: `DearMathCLI --json --calc <left>
+  <add|sub|mul|div> <right>`; graph forms map to the existing `--plot` /
+  `--range` interfaces.
+- ✘ Complete the broader visual redesign: clearer hierarchy, spacing, readable
+  controls and a consistently intuitive layout across all windows.
+- ✘ Reduce reliance on guides further: the interface itself should explain what
+  to do next for every task.
+- ✘ Extend the form pattern to Solve, Integrate and Differentiate.
+- ✘ Keep the console, CLI and JSON interfaces as advanced/machine surfaces while
+  making the guided interface the obvious starting point for new users.
 - Acceptance criteria: a new user can calculate and plot without reading a
   guide or writing LaTeX; existing engine/CLI tests stay green; update
   `docs/ARCHITECTURE.md` and `README.md` when the interface is implemented.
