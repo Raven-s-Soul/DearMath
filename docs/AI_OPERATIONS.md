@@ -22,10 +22,11 @@ paths instead of creating a parallel implementation.
 
 - `src/expression.cpp/.h`: tokenizer, parser, AST, evaluation and symbolic math.
 - `src/guided.cpp/.h`: UI-free validation/expression building for guided forms.
-- `src/guided_window.cpp/.h`: ImGui Calculator and Graph forms; delegates to
+- `src/guided_window.cpp/.h`: ImGui Sum, Integral, Solve, Differentiate and Graph
+  forms, with the simple Calculator kept as an advanced tab; they delegate to
   the existing engine, Console and Graph rather than duplicating math logic.
 - `src/matrix.cpp/.h`: vectors, matrices and the matrix expression layer.
-- `src/calculus.cpp/.h`: roots, integration, derivatives and ODE solvers.
+- `src/calculus.cpp/.h`: finite sums, roots, integration, derivatives and ODE solvers.
 - `src/vars.h`: shared typed variable store.
 - `src/console.cpp/.h`: GUI console and the common `Console::executeLine` path.
 - `src/graph.cpp/.h`: graph window and plot state.
@@ -64,11 +65,21 @@ Evaluate one expression:
 DearMathCLI "2+3*4"
 DearMathCLI --json "(3+4*i)*(1-i)"
 DearMathCLI --json --calc "1+2" mul "3*4"
+DearMathCLI --json --sum "x^2" 1 4
 ```
 
 The guided calculator operation accepts `add`, `sub`, `mul` and `div` (or the
 corresponding `+`, `-`, `*` and `/` symbols). It returns the usual scalar JSON
 value or a structured error.
+
+The guided finite-sum operation uses `x` as the summation index and inclusive
+integer bounds. It returns `kind:"sum"`; invalid bounds, evaluation failures and
+excessive ranges return structured errors. The same operation is available in
+the GUI console as `:sum <term> <first> <last>`.
+
+The Solve and Differentiate guided forms reuse the existing analysis surfaces:
+`--solve <a> <b> <expr>`, `--deriv <x0> <expr>`, `:solve`, and `:diff` (with an
+optional point for numeric differentiation).
 
 Read a batch from stdin or use the interactive/script REPL for assignments and
 stateful commands:
@@ -108,7 +119,7 @@ An error is still one valid JSON object:
 ```
 
 File-producing modes use `kind:"file"`; analysis modes use their specific
-`kind` (for example `root`, `integral`, `derivative`, `ode` or `points`). Always
+`kind` (for example `root`, `integral`, `sum`, `derivative`, `ode` or `points`). Always
 check `ok`, the `kind`, and the error field before consuming a result.
 
 ## Daemon and GUI operations

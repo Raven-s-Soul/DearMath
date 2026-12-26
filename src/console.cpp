@@ -293,6 +293,7 @@ void Console::handleCommand(const std::string &input, Graph &graph, bool &showGr
         logger.log(out + ":hold on|off      stack :plot/:ode curves instead of replacing \n", colInfo);
         logger.log(out + ":solve <f> a b   root of f(x)=0 in [a,b] \n", colInfo);
         logger.log(out + ":int <f> a b     definite integral of f \n", colInfo);
+        logger.log(out + ":sum <f> first last   finite sum of f(x), x = first..last \n", colInfo);
         logger.log(out + ":diff <f> x0     derivative of f at x0 \n", colInfo);
         logger.log(out + ":diff <f>        symbolic d/dx (simplified + plotted) \n", colInfo);
         logger.log(out + ":ode <f> x0 y0 x1 h   solve y'=f(x,y) (RK4, plots curve) \n", colInfo);
@@ -1345,10 +1346,11 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         return;
     }
     // Analysis commands: root, integral, derivative, ODE.
-    if (cmd == ":solve" || cmd == ":int" || cmd == ":diff" || cmd == ":ode" ||
-        cmd == ":ode45" || cmd == ":bdf")
+    if (cmd == ":solve" || cmd == ":int" || cmd == ":sum" || cmd == ":diff" ||
+        cmd == ":ode" || cmd == ":ode45" || cmd == ":bdf")
     {
         size_t need = (cmd == ":diff")   ? 1
+                      : (cmd == ":sum")  ? 2
                       : (cmd == ":ode")  ? 4
                       : (cmd == ":ode45") ? 3
                       : (cmd == ":bdf")   ? 3
@@ -1361,6 +1363,8 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
                 out += "Usage: :solve <expr(x)> <a> <b>   (root of expr in [a,b]) \n";
             else if (cmd == ":int")
                 out += "Usage: :int <expr(x)> <a> <b>   (definite integral) \n";
+            else if (cmd == ":sum")
+                out += "Usage: :sum <expr(x)> <first> <last>   (finite sum) \n";
             else if (cmd == ":ode45")
                 out += "Usage: :ode45 <expr(x,y)> <x0> <y0> <x1>   (adaptive RK45) \n";
             else if (cmd == ":bdf")
@@ -1412,6 +1416,39 @@ if (!splitTrailingNumbers(ps, 2, expr, p))
         {
             out += error + " \n";
             logger.log(out, colError);
+            return;
+        }
+
+        if (cmd == ":sum")
+        {
+            constexpr double maxSafeInteger = 9007199254740991.0;
+            if (std::floor(p[0]) != p[0] || std::floor(p[1]) != p[1] ||
+                p[0] < -maxSafeInteger || p[0] > maxSafeInteger ||
+                p[1] < -maxSafeInteger || p[1] > maxSafeInteger)
+            {
+                out += "Sum bounds must be integers in a safe range \n";
+                logger.log(out, colError);
+                return;
+            }
+            const long long first = static_cast<long long>(p[0]);
+            const long long last = static_cast<long long>(p[1]);
+            calc::SumResult r = calc::summation(
+                [&](double x) { bool ok = true; return e.evaluate(x, ok); }, first, last);
+            if (r.ok)
+            {
+                vars.set("ans", r.value, true);
+                out += "sum = " + math::formatNumber(r.value) + "   (stored in ans) \n";
+                logger.logMath(out,
+                               "\\sum_{x=" + math::formatNumber(p[0]) + "}^{" +
+                                   math::formatNumber(p[1]) + "} " + e.toLatex() +
+                                   " = " + math::formatNumber(r.value),
+                               expr, colResult);
+            }
+            else
+            {
+                out += r.error + " \n";
+                logger.log(out, colError);
+            }
             return;
         }
 

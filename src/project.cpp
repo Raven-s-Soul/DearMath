@@ -196,15 +196,18 @@ void project::Init(GLFWwindow *window, const char *glsl_version)
     // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
     ImGuiStyle &style = ImGui::GetStyle();
 
-    // Compact spacing: squeeze the most usable area out of every window.
-    style.WindowPadding = ImVec2(6.0f, 6.0f);
-    style.FramePadding = ImVec2(4.0f, 3.0f);
-    style.ItemSpacing = ImVec2(6.0f, 4.0f);
-    style.ItemInnerSpacing = ImVec2(4.0f, 3.0f);
-    style.ScrollbarSize = 12.0f;
+    // Comfortable spacing: keep controls readable and leave room for labels.
+    style.WindowPadding = ImVec2(10.0f, 10.0f);
+    style.FramePadding = ImVec2(7.0f, 5.0f);
+    style.ItemSpacing = ImVec2(9.0f, 7.0f);
+    style.ItemInnerSpacing = ImVec2(6.0f, 4.0f);
+    style.ScrollbarSize = 14.0f;
+    style.WindowRounding = 6.0f;
+    style.FrameRounding = 4.0f;
+    style.GrabRounding = 4.0f;
     if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
     {
-        style.WindowRounding = 0.0f;
+        style.WindowRounding = 6.0f;
         style.Colors[ImGuiCol_WindowBg].w = 1.0f;
     }
 

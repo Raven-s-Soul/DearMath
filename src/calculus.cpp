@@ -16,6 +16,53 @@ bool finitePair(double a, double b)
 
 } // anonymous namespace
 
+SumResult summation(const std::function<double(double)> &f, long long first,
+                    long long last, long long maxTerms)
+{
+    SumResult result;
+    if (first > last)
+    {
+        result.error = "sum bounds need first <= last";
+        return result;
+    }
+    if (maxTerms <= 0)
+    {
+        result.error = "sum term cap must be positive";
+        return result;
+    }
+
+    double total = 0.0;
+    long long count = 0;
+    long long n = first;
+    for (;;)
+    {
+        if (count >= maxTerms)
+        {
+            result.error = "sum range exceeds the term cap";
+            return result;
+        }
+        const double term = f(static_cast<double>(n));
+        if (!std::isfinite(term))
+        {
+            result.error = "sum term is not finite";
+            return result;
+        }
+        total += term;
+        if (!std::isfinite(total))
+        {
+            result.error = "sum is not finite";
+            return result;
+        }
+        ++count;
+        if (n == last)
+            break;
+        ++n; // safe: n < last <= LLONG_MAX
+    }
+    result.ok = true;
+    result.value = total;
+    return result;
+}
+
 Result findRoot(const std::function<double(double)> &f, double a, double b,
                 std::vector<RootStep> *trace, double tol, int maxIter)
 {

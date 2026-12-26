@@ -34,10 +34,57 @@ struct GraphForm
     double xMax = 10.0;
 };
 
+struct SumForm
+{
+    std::string term;
+    long long first = 1;
+    long long last = 10;
+};
+
+struct IntegralForm
+{
+    std::string expression;
+    std::string lower = "0";
+    std::string upper = "1";
+};
+
+struct SolveForm
+{
+    std::string expression;
+    std::string lower = "0";
+    std::string upper = "1";
+};
+
+struct DifferentiateForm
+{
+    std::string expression;
+    std::string point; // empty means symbolic differentiation
+};
+
 // Build a safely grouped expression from the calculator form fields.
 Result makeCalculation(const CalculationForm &form);
 
 // Validate the graph fields and return the function expression to plot.
 Result makeGraph(const GraphForm &form);
+
+// Validate a finite-sum form; the term uses x as the summation index.
+Result makeSum(const SumForm &form);
+
+// Build the shared console command for a finite sum.
+std::string sumCommand(const SumForm &form);
+
+// Validate a definite-integral form; bounds may be numbers or inf/-inf.
+Result makeIntegral(const IntegralForm &form);
+
+// Build the existing console command used by the integral form.
+std::string integralCommand(const IntegralForm &form);
+
+// Validate a root-finding form and build its console command.
+Result makeSolve(const SolveForm &form);
+std::string solveCommand(const SolveForm &form);
+
+// Validate a differentiation form; an empty point means symbolic d/dx.
+Result makeDifferentiate(const DifferentiateForm &form);
+std::string differentiateCommand(const DifferentiateForm &form);
 
 } // namespace guided

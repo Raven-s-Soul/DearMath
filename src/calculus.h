@@ -19,6 +19,18 @@ struct Result
     double value = 0.0;
 };
 
+struct SumResult
+{
+    bool ok = false;
+    std::string error;
+    double value = 0.0;
+};
+
+// Finite sum over inclusive integer bounds. The term callback receives the
+// index as a double; non-finite terms and excessive ranges are rejected.
+SumResult summation(const std::function<double(double)> &f, long long first,
+                    long long last, long long maxTerms = 1000000);
+
 // One bisection iteration, for teaching traces (:solvesteps).
 struct RootStep
 {

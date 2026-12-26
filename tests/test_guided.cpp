@@ -1,6 +1,7 @@
 // Headless tests for the UI-free guided-form model.
 #include "../src/guided.h"
 #include "../src/expression.h"
+#include "../src/calculus.h"
 
 #include <cmath>
 #include <cstdio>
@@ -40,6 +41,80 @@ int main()
     form.left.clear();
     result = guided::makeCalculation(form);
     check(!result.ok && !result.error.empty(), "empty operand returns a useful error");
+
+    calc::SumResult sum = calc::summation([](double x) { return x * x; }, 1, 4);
+    check(sum.ok && std::fabs(sum.value - 30.0) < 1e-9,
+          "finite sum evaluates the term over inclusive bounds");
+    sum = calc::summation([](double x) { return x; }, 4, 1);
+    check(!sum.ok && !sum.error.empty(), "reversed sum bounds return an error");
+    sum = calc::summation([](double x) { return x; }, 1, 4, 2);
+    check(!sum.ok && !sum.error.empty(), "sum term cap returns an error");
+
+    guided::SumForm sumForm;
+    sumForm.term = "x^2";
+    sumForm.first = 1;
+    sumForm.last = 4;
+    guided::Result sumPreview = guided::makeSum(sumForm);
+    check(sumPreview.ok && sumPreview.expression == "x^2",
+          "sum form accepts a term and inclusive bounds");
+    check(guided::sumCommand(sumForm) == ":sum x^2 1 4",
+          "sum form builds the shared console command");
+    sumForm.term.clear();
+    sumPreview = guided::makeSum(sumForm);
+    check(!sumPreview.ok && !sumPreview.error.empty(),
+          "empty sum term returns a useful error");
+    sumForm.term = "x";
+    sumForm.first = 4;
+    sumForm.last = 1;
+    sumPreview = guided::makeSum(sumForm);
+    check(!sumPreview.ok && !sumPreview.error.empty(),
+          "reversed sum form bounds return a useful error");
+
+    guided::IntegralForm integralForm;
+    integralForm.expression = "x^2";
+    integralForm.lower = "0";
+    integralForm.upper = "1";
+    guided::Result integralPreview = guided::makeIntegral(integralForm);
+    check(integralPreview.ok && integralPreview.expression == "x^2",
+          "integral form accepts an expression and both bounds");
+    check(guided::integralCommand(integralForm) == ":int x^2 0 1",
+          "integral form builds the existing console command");
+    integralForm.expression.clear();
+    integralPreview = guided::makeIntegral(integralForm);
+    check(!integralPreview.ok && !integralPreview.error.empty(),
+          "empty integral expression returns a useful error");
+    integralForm.expression = "x";
+    integralForm.lower.clear();
+    integralPreview = guided::makeIntegral(integralForm);
+    check(!integralPreview.ok && !integralPreview.error.empty(),
+          "empty integral lower bound returns a useful error");
+
+    guided::SolveForm solveForm;
+    solveForm.expression = "x^2-2";
+    solveForm.lower = "1";
+    solveForm.upper = "3";
+    guided::Result solvePreview = guided::makeSolve(solveForm);
+    check(solvePreview.ok && guided::solveCommand(solveForm) == ":solve x^2-2 1 3",
+          "solve form builds the existing root command");
+    solveForm.lower.clear();
+    solvePreview = guided::makeSolve(solveForm);
+    check(!solvePreview.ok && !solvePreview.error.empty(),
+          "empty solve lower bound returns a useful error");
+
+    guided::DifferentiateForm differentiateForm;
+    differentiateForm.expression = "x^3";
+    differentiateForm.point = "2";
+    guided::Result differentiatePreview = guided::makeDifferentiate(differentiateForm);
+    check(differentiatePreview.ok &&
+              guided::differentiateCommand(differentiateForm) == ":diff x^3 2",
+          "differentiate form builds a numeric derivative command");
+    differentiateForm.point.clear();
+    check(guided::differentiateCommand(differentiateForm) == ":diff x^3",
+          "empty differentiate point selects the symbolic command");
+    differentiateForm.expression.clear();
+    differentiatePreview = guided::makeDifferentiate(differentiateForm);
+    check(!differentiatePreview.ok && !differentiatePreview.error.empty(),
+          "empty differentiate expression returns a useful error");
 
     guided::GraphForm graph;
     graph.function = "x^2";

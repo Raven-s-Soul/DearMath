@@ -35,6 +35,7 @@
 #include <cstdio>
 #include <thread>
 #include <cstring>
+#include <cstdlib>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -140,6 +141,10 @@ bool calcMode = false; // --calc <left> <operation> <right>: guided calculator f
 guided::CalculationForm calcForm;
 std::string calcSource;
 std::string calcError;
+bool sumMode = false; // --sum <term> <first> <last>: finite guided sum
+guided::SumForm sumForm;
+std::string sumSource;
+std::string sumError;
 // Minimal JSON string escaping (input is echoed back verbatim otherwise).
 std::string jsonEscape(const std::string &s)
 {
@@ -691,6 +696,26 @@ int main(int argc, char **argv)
             calcSource = calcForm.left + " " + op + " " + calcForm.right;
             continue;
         }
+        if (std::strcmp(argv[i], "--sum") == 0)
+        {
+            sumMode = true;
+            if (i + 3 >= argc)
+            {
+                sumError = "--sum needs a term, first index and last index";
+                continue;
+            }
+            sumSource = std::string("--sum ") + argv[i + 1] + " " + argv[i + 2] + " " + argv[i + 3];
+            sumForm.term = argv[++i];
+            auto parseBound = [](const char *text, long long &value) {
+                char *end = nullptr;
+                value = std::strtoll(text, &end, 10);
+                return end != text && *end == '\0';
+            };
+            if (!parseBound(argv[++i], sumForm.first) ||
+                !parseBound(argv[++i], sumForm.last))
+                sumError = "Sum bounds must be integers";
+            continue;
+        }
         if (std::strcmp(argv[i], "--daemon") == 0 && i + 1 < argc)
         {
             daemonPort = std::atoi(argv[++i]);
@@ -1202,6 +1227,58 @@ int main(int argc, char **argv)
             }
             return 0;
         }
+    if (sumMode)
+    {
+        const std::string source = sumSource.empty() ? "--sum" : sumSource;
+        auto failSum = [&](const std::string &message) {
+            math::Value bad;
+            bad.error = message;
+            if (g_json)
+                emitJson(source, "sum", bad);
+            else
+                std::fprintf(stderr, "%s\n", message.c_str());
+            return 1;
+        };
+        if (!sumError.empty())
+            return failSum(sumError);
+        guided::Result built = guided::makeSum(sumForm);
+        if (!built.ok)
+            return failSum(built.error);
+
+        std::map<std::string, double> sumVars;
+        for (const auto &kv : g_vars)
+            if (kv.second.imag() == 0.0)
+                sumVars[kv.first] = kv.second.real();
+        math::Expression expression;
+        std::string compileError;
+        if (!expression.compile(built.expression, true, &sumVars, compileError))
+            return failSum(compileError);
+
+        bool evaluationOk = true;
+        calc::SumResult summed = calc::summation(
+            [&](double x) {
+                bool ok = false;
+                const double value = expression.evaluate(x, ok);
+                if (!ok)
+                    evaluationOk = false;
+                return value;
+            },
+            sumForm.first, sumForm.last);
+        if (!evaluationOk)
+            return failSum("The sum term could not be evaluated at every index");
+        if (!summed.ok)
+            return failSum(summed.error);
+
+        math::Value value;
+        value.ok = true;
+        value.number = summed.value;
+        value.imag = 0.0;
+        if (g_json)
+            emitJson(source, "sum", value);
+        else
+            std::printf("%s\n", math::formatNumber(summed.value).c_str());
+        return 0;
+    }
     if (calcMode)
     {
         const std::string source = calcSource.empty() ? "--calc" : calcSource;
@@ -1236,11 +1313,11 @@ int main(int argc, char **argv)
         std::printf(R"JSON({
   "name": "DearMathCLI",
   "version": 1,
-  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --calc <left> <add|sub|mul|div> <right> (guided calculator; kind value)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --taylorseries <x0> <expr> (Taylor series of f as power series: chain, radius, endpoints; kind taylorseries)", "DearMathCLI --study <expr> (full function study: domain, asymptotes, extrema, convexity; kind study)", "DearMathCLI --improper <a> <b> <expr> (improper integral: interval split, cutoff trend, p-test; kind improper)", "DearMathCLI --ineq \"<lhs> >= <rhs>\" (inequality by sign table: zeros, poles, domain, test points; kind ineq)", "DearMathCLI --trigeq \"<lhs> = <rhs>\" (trig equation: period, zeros in one period, k-families; kind trigeq)", "DearMathCLI --limsteps <a> <expr> (limit by hand method: substitution, factor-cancel, dominant power; kind limsteps)", "DearMathCLI --triineq \"<lhs> > <rhs>\" (trig inequality: period, sign table on one period, k-shifted intervals; kind triineq)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
+  "invocation": ["DearMathCLI [--json] [--daemon <port>] <expr...>", "DearMathCLI - (stdin, one line per eval)", "DearMathCLI --calc <left> <add|sub|mul|div> <right> (guided calculator; kind value)", "DearMathCLI --sum <term> <first> <last> (finite guided sum; kind sum)", "DearMathCLI --plot <file.png> [expr in x] --range <min> <max> (render PNG, no display)", "DearMathCLI --tex <file.png> [latex] --texsize <px> (typeset LaTeX, no display)", "DearMathCLI --texexpr <file.png> [expr] (AST -> LaTeX -> PNG)", "DearMathCLI --latex [expr] (print LaTeX form of expression)", "DearMathCLI --steps <expr> (evaluation trace: rule + LaTeX per rewrite)", "DearMathCLI --diffsteps <expr> (differentiation rule by rule)", "DearMathCLI --solvesteps <expr> (exact polynomial roots: rational test, Ruffini, quadratic, Cardano; kind solvesteps)", "DearMathCLI --factor <expr> (polynomial factorization over Q; kind factor)", "DearMathCLI --bdf x0 y0 x1 <f(x,y)> (stiff BDF1/2 solver; kind bdf)", "DearMathCLI --points [--samples n] [--range a b] <f(x)> (polyline samples; kind points)", "DearMathCLI --nt <op> <integers> (number theory/combinatorics; kind nt)", "DearMathCLI --limit <a|inf> <expr> (numeric two-sided limit; kind limit)", "DearMathCLI --eig <A> | --gs <rows=vectors> | --rc <A|b> (eigen / Gram-Schmidt / Rouche-Capelli; kind eig/gs/rc)", "DearMathCLI --series <f(n)> (ratio/root/Leibniz/p tests; kind series)", "DearMathCLI --cross <u> <v> | --proj <u> <v> | --angle <u> <v> | --dep <rows> (kind cross/proj/angle/dep)", "DearMathCLI --taylor <x0> <n> <expr> (Peano Taylor polynomial; kind taylor)", "DearMathCLI --taylorerr <x0> <n> <x> <expr> (Lagrange remainder bound + actual error; kind taylorerr)", "DearMathCLI --powseries <x0> <expr-of-n> (power series sum c_n (x-x0)^n radius + endpoints; kind powseries)", "DearMathCLI --taylorseries <x0> <expr> (Taylor series of f as power series: chain, radius, endpoints; kind taylorseries)", "DearMathCLI --study <expr> (full function study: domain, asymptotes, extrema, convexity; kind study)", "DearMathCLI --improper <a> <b> <expr> (improper integral: interval split, cutoff trend, p-test; kind improper)", "DearMathCLI --ineq \"<lhs> >= <rhs>\" (inequality by sign table: zeros, poles, domain, test points; kind ineq)", "DearMathCLI --trigeq \"<lhs> = <rhs>\" (trig equation: period, zeros in one period, k-families; kind trigeq)", "DearMathCLI --limsteps <a> <expr> (limit by hand method: substitution, factor-cancel, dominant power; kind limsteps)", "DearMathCLI --triineq \"<lhs> > <rhs>\" (trig inequality: period, sign table on one period, k-shifted intervals; kind triineq)", "DearMathCLI --solve <a> <b> <expr> (root in [a,b])", "DearMathCLI --int <a> <b> <expr> (definite integral)", "DearMathCLI --deriv <x0> <expr> (numeric derivative at x0)", "DearMathCLI --ode <x0> <y0> <x1> <expr> (adaptive RK45 IVP, y in expr)", "DearMathCLI --daemon <port> --exec <console line> (inject into GUI)", "DearMathCLI --daemon <port> --logget [n] (read GUI log tail)", "DearMathCLI --schema (this manifest)"],
   "result_schema": {
     "ok": true,
     "input": "<source>",
-    "kind": "value | var | matrix | file",
+    "kind": "value | var | matrix | file | sum",
     "value": "<formatted text>",
     "real": "number or null (NaN/inf)",
     "imag": "number or null",
@@ -1258,7 +1335,7 @@ int main(int argc, char **argv)
   "functions_matrix": ["det trace tr norm dot cross inv eye solve element(r,c,m)", "statistics over all elements: sum mean avg std stdev var median min max len"],
   "analysis_commands": {
     "note": "one-shot CLI does not run : commands; use the daemon store or mirror these with direct formulas",
-    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)", ":steps <expr> (evaluation trace)", ":diffsteps <expr> (differentiation trace)", ":vars", ":forget <name> (restore constants too)"]
+    "gui_console_only": [":solve <f> <a> <b>", ":int <f> <a> <b>", ":sum <f> <first> <last>", ":diff <f> <x0> | :diff <f> (symbolic)", ":ode <f> <x0> <y0> <x1> <h>", ":ode2 <f> <x0> <y0> <v0> <x1> <h>", ":sys <f1> ; <f2> <x0> <x1> <h> <y01> <y02>", ":roots", ":range", ":tex <expr> (GUI: typeset into Formula window)", ":steps <expr> (evaluation trace)", ":diffsteps <expr> (differentiation trace)", ":vars", ":forget <name> (restore constants too)"]
   },
   "daemon_protocol": {
     "transport": "TCP line protocol, 127.0.0.1, one command per line, LF",
@@ -1278,6 +1355,7 @@ int main(int argc, char **argv)
                     "            errors: {\"ok\":false,\"input\":..,\"error\":\"..\"} (NaN/inf -> real/imag null)\n"
                     "  --daemon  use a running DearMathDaemon as the variable store\n"
                     "  --calc <left> <add|sub|mul|div> <right>  guided calculator form\n"
+                    "  --sum <term> <first> <last>          finite guided sum (kind sum)\n"
                     "  --exec <line>   with --daemon: type a line into a connected GUI console\n"
                     "  --logget [n]    with --daemon: print the GUI console's last n log lines\n"
                     "  --plot <file.png> [expr in x]   render f(x) to a PNG file\n"

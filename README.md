@@ -4,12 +4,17 @@
 A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut/imgui), [GLFW](https://www.glfw.org) and [OpenGL](https://en.wikipedia.org/wiki/OpenGL). Planned features are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Features:
-•  **Guided workspace** — task-based Calculator and Graph forms with labeled
-    fields, automatic expression preview and no LaTeX requirement. The Guided
-    window is the default left pane; Console, CLI and Variables remain available
-    as advanced tools.
+•  **Guided workspace** — task-based Sum, Integral, Solve, Differentiate and
+    Graph forms with labeled fields, automatic expression previews and no LaTeX
+    requirement. Sum and Integral are the primary tabs; Calculator remains
+    available as an advanced tool. The Guided window is the default left pane;
+    Console, CLI and Variables remain available as advanced tools.
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
+    - `:sum x^2 1 4` — finite sum with inclusive integer bounds
+    - `:int x^2 0 1` — definite integral with labeled bounds in the Guided form
+    - `:solve x^2-2 1 3` — root search in a labeled interval
+    - `:diff x^3 2` — numeric derivative; `:diff x^3` for symbolic d/dx
     - `:hold on` + `:plot cos(x)` — stack extra curves (own colour + legend) instead of replacing;
       `:hold off` restores replace behaviour, Graph menu clears the stack
     - `:range -5 5 -10 10` — set the graph view (xMin xMax yMin yMax)
@@ -84,6 +89,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     ```
     DearMathCLI "2+3*4"          # one-shot: prints 14
     DearMathCLI --json --calc "1+2" mul "3*4"  # guided calculator form
+    DearMathCLI --json --sum "x^2" 1 4       # finite guided sum
     DearMathCLI -                # script mode: read lines from stdin
     DearMathCLI                  # interactive REPL
     ```
