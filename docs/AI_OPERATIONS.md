@@ -22,11 +22,14 @@ paths instead of creating a parallel implementation.
 
 - `src/expression.cpp/.h`: tokenizer, parser, AST, evaluation and symbolic math.
 - `src/guided.cpp/.h`: UI-free validation/expression building for guided forms.
-- `src/guided_window.cpp/.h`: ImGui Sum, Integral, Solve, Differentiate and Graph
-  forms, with the simple Calculator kept as an advanced tab; they delegate to
-  the existing engine, Console and Graph rather than duplicating math logic.
+- `src/guided_window.cpp/.h`: ImGui Sum, Series, Integral, Solve, Differentiate
+  and Graph forms, with the simple Calculator kept as an advanced tab; they
+  delegate to the existing engine, Console and Graph rather than duplicating
+  math logic.
 - `src/matrix.cpp/.h`: vectors, matrices and the matrix expression layer.
 - `src/calculus.cpp/.h`: finite sums, roots, integration, derivatives and ODE solvers.
+- `src/series.cpp/.h`: infinite-series convergence analysis; accepts either `n`
+  or `x` as the integer index and preserves function identifiers such as `ln`.
 - `src/vars.h`: shared typed variable store.
 - `src/console.cpp/.h`: GUI console and the common `Console::executeLine` path.
 - `src/graph.cpp/.h`: graph window and plot state.
@@ -81,6 +84,9 @@ The Solve and Differentiate guided forms reuse the existing analysis surfaces:
 `--solve <a> <b> <expr>`, `--deriv <x0> <expr>`, `:solve`, and `:diff` (with an
 optional point for numeric differentiation).
 
+The Series guided form uses `--json --series <f(n)>` or `:series <f(n)>`;
+both `n` and `x` are accepted as the integer index.
+
 Read a batch from stdin or use the interactive/script REPL for assignments and
 stateful commands:
 
@@ -97,6 +103,7 @@ DearMathCLI --json --texexpr formula.png "(a+b)/(a-b)"
 DearMathCLI --json --solve 0 3 "x^2-2"
 DearMathCLI --json --int 0 1 "x^2"
 DearMathCLI --json --deriv 2 "x^3"
+DearMathCLI --json --series "1/n^2"
 DearMathCLI --schema
 ```
 
@@ -119,8 +126,9 @@ An error is still one valid JSON object:
 ```
 
 File-producing modes use `kind:"file"`; analysis modes use their specific
-`kind` (for example `root`, `integral`, `sum`, `derivative`, `ode` or `points`). Always
-check `ok`, the `kind`, and the error field before consuming a result.
+`kind` (for example `root`, `integral`, `sum`, `series`, `derivative`, `ode` or
+`points`). Always check `ok`, the `kind`, and the error field before consuming a
+result.
 
 ## Daemon and GUI operations
 

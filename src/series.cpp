@@ -3,6 +3,7 @@
 #include "series.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <iomanip>
 #include <memory>
@@ -268,12 +269,44 @@ Trace seriesStepsSeq(std::vector<double> a)
     return T;
 }
 
+// The expression engine exposes x as its analysis variable. Accept the natural
+// series notation n as well, replacing only whole identifier tokens so names
+// such as ln, sin and fact remain untouched.
+static std::string normalizeSeriesIndex(const std::string &source)
+{
+    std::string normalized;
+    normalized.reserve(source.size());
+    for (size_t i = 0; i < source.size();)
+    {
+        const unsigned char ch = static_cast<unsigned char>(source[i]);
+        if (std::isalpha(ch) || ch == '_')
+        {
+            size_t end = i + 1;
+            while (end < source.size())
+            {
+                const unsigned char next = static_cast<unsigned char>(source[end]);
+                if (!std::isalnum(next) && next != '_')
+                    break;
+                ++end;
+            }
+            const std::string token = source.substr(i, end - i);
+            normalized += token == "n" ? "x" : token;
+            i = end;
+        }
+        else
+        {
+            normalized += source[i++];
+        }
+    }
+    return normalized;
+}
+
 Trace seriesSteps(const std::string &exprSource)
 {
     Trace T;
     math::Expression f;
     std::string err;
-    if (!f.compile(exprSource, true, err))
+    if (!f.compile(normalizeSeriesIndex(exprSource), true, err))
     {
         T.error = "compile: " + err;
         return T;

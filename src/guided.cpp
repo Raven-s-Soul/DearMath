@@ -148,4 +148,22 @@ std::string differentiateCommand(const DifferentiateForm &form)
     return command;
 }
 
+Result makeSeries(const SeriesForm &form)
+{
+    Result result;
+    if (form.term.empty())
+    {
+        result.error = "Enter a general term for the series.";
+        return result;
+    }
+    result.ok = true;
+    result.expression = form.term;
+    return result;
+}
+
+std::string seriesCommand(const SeriesForm &form)
+{
+    return ":series " + form.term;
+}
+
 } // namespace guided

@@ -61,6 +61,11 @@ struct DifferentiateForm
     std::string point; // empty means symbolic differentiation
 };
 
+struct SeriesForm
+{
+    std::string term; // general term a_n, using n as the index
+};
+
 // Build a safely grouped expression from the calculator form fields.
 Result makeCalculation(const CalculationForm &form);
 
@@ -86,5 +91,9 @@ std::string solveCommand(const SolveForm &form);
 // Validate a differentiation form; an empty point means symbolic d/dx.
 Result makeDifferentiate(const DifferentiateForm &form);
 std::string differentiateCommand(const DifferentiateForm &form);
+
+// Validate a series convergence form and build its console command.
+Result makeSeries(const SeriesForm &form);
+std::string seriesCommand(const SeriesForm &form);
 
 } // namespace guided

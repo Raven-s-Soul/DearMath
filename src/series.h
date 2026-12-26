@@ -13,8 +13,8 @@ namespace series {
 
 using limits::Trace; // shared trace shape (see limitscan.h)
 
-// Compiles f(x) (x plays the role of n, sampled at integers 1..) and runs
-// the classical tests in the order a student would apply them.
+// Compiles f(x) or f(n) (both play the role of the integer index n, sampled at
+// integers 1..) and runs the classical tests in the order a student would apply them.
 Trace seriesSteps(const std::string &exprSource);
 // Same battery applied directly to a term/coefficient sequence (a[k] = k-th term).
 Trace seriesStepsSeq(std::vector<double> a);

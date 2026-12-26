@@ -1205,6 +1205,10 @@ int main()
         want(series::seriesSteps("1/x^2"), "converges", "series 1/n^2 conv");
         want(series::seriesSteps("1/x"), "diverges", "series harmonic div");
         want(series::seriesSteps("0.5^x"), "converges", "series geometric");
+        want(series::seriesSteps("1/n^2"), "converges", "series n index conv");
+        want(series::seriesSteps("0.5^n"), "converges", "series n geometric");
+        want(series::seriesSteps("ln(n)/n^2"), "converges",
+             "series preserves ln identifier");
         math::Matrix ua, ub;
         std::string perr;
         if (!math::parseArrayLiteral("[1, 2, 3]", ua, perr) ||

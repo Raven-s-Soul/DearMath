@@ -9,7 +9,7 @@ by running the commands shown.
 expression.cpp/.h   tokenizer, parser, AST, scalar + complex evaluation,
                     symbolic differentiation. UI-free. THE core.
 guided.cpp/.h       UI-free guided-form validation and expression building
-                    for the human Sum/Integral/Solve/Differentiate/Graph forms;
+                    for the human Sum/Series/Integral/Solve/Differentiate/Graph forms;
                     shared by GUI + CLI.
 matrix.cpp/.h       dense Matrix + its own small evaluator over named
                     matrices (matEval). Depends only on std. Console layer
@@ -22,7 +22,7 @@ vars.h              VarStore: typed name -> scalar|matrix, provenance
                     (user vs auto), version counter (graph watches it).
 console.cpp/.h      GUI console widget: assignments, :commands. Wires
                     VarStore + matrix + calc together.
-guided_window.cpp/.h task-based ImGui forms (Sum + Integral + Solve +
+guided_window.cpp/.h task-based ImGui forms (Sum + Series + Integral + Solve +
                     Differentiate + Graph, with Calculator as an advanced tab),
                     delegating to the shared engine, Console and Graph.
 graph.cpp/.h        plot window; re-compiles when VarStore.version changes.
@@ -93,13 +93,14 @@ locally -> green -> commit.
 
 ## Interface surfaces (human / machine)
 
-- Human: GUI (ImGui docking, tiled layout) with the Guided Sum, Integral, Solve,
-  Differentiate and Graph forms, plus the interactive CLI REPL and the advanced
+- Human: GUI (ImGui docking, tiled layout) with the Guided Sum, Series, Integral,
+  Solve, Differentiate and Graph forms, plus the interactive CLI REPL and the advanced
   console.
 - Machine: `DearMathCLI --json "expr"` (one-shot) and `--json -`
   (stdin batch, one JSON object per line; nonzero exit on any error). Guided
   forms are available as `--json --calc <left> <op> <right>` and
-  `--json --sum <term> <first> <last>`; graph forms map to `--plot` / `--range`.
+  `--json --sum <term> <first> <last>`; series forms map to `--json --series
+  <f(n)>`; graph forms map to `--plot` / `--range`.
 - Planned machine surface: localhost variable-store daemon with the
   line protocol in ROADMAP.md — keep that protocol line-based and
   stateless-per-command for the same reason.

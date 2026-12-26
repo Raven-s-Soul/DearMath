@@ -55,6 +55,13 @@ void GuidedWindow::draw(Console &console, Graph &graph, bool &showGraph,
             drawStatus(error_, result_);
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Series"))
+        {
+            if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
+            drawSeries(console, graph, showGraph, vars);
+            drawStatus(error_, result_);
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Integral"))
         {
             if (ImGui::IsItemActivated()) { error_.clear(); result_.clear(); }
@@ -141,6 +148,46 @@ void GuidedWindow::drawSum(Console &console, Graph &graph, bool &showGraph, VarS
     ImGui::EndDisabled();
     if (termEnter || clicked)
         calculateSum();
+}
+
+void GuidedWindow::drawSeries(Console &console, Graph &graph, bool &showGraph,
+                              VarStore &vars)
+{
+    guided::SeriesForm form;
+    form.term = seriesTerm_;
+    guided::Result preview = guided::makeSeries(form);
+
+    ImGui::TextUnformatted("General term a_n (use n as the index)");
+    const bool termEnter = ImGui::InputTextWithHint(
+        "##guided-series-term", "e.g. 1/n^2 or 1/2^n", seriesTerm_,
+        IM_ARRAYSIZE(seriesTerm_), ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::TextDisabled("The series starts at n = 1 and continues to infinity.");
+
+    if (preview.ok)
+        ImGui::TextDisabled("Preview: convergence analysis of %s", preview.expression.c_str());
+    else
+        ImGui::TextDisabled("%s", preview.error.c_str());
+
+    auto analyze = [&]() {
+        if (!preview.ok)
+        {
+            error_ = preview.error;
+            result_.clear();
+            return;
+        }
+        console.executeLine(guided::seriesCommand(form), graph, showGraph, vars);
+        result_ = "Series analysis requested; see Console for the result.";
+        error_.clear();
+    };
+
+    ImGui::BeginDisabled(!preview.ok);
+    ImGui::PushStyleColor(ImGuiCol_Button, guidedAccent);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.40f, 0.75f, 1.00f, 1.00f));
+    const bool clicked = ImGui::Button("Analyze series", ImVec2(-1.0f, 0.0f));
+    ImGui::PopStyleColor(2);
+    ImGui::EndDisabled();
+    if (termEnter || clicked)
+        analyze();
 }
 
 void GuidedWindow::drawIntegral(Console &console, Graph &graph, bool &showGraph,

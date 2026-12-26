@@ -116,6 +116,18 @@ int main()
     check(!differentiatePreview.ok && !differentiatePreview.error.empty(),
           "empty differentiate expression returns a useful error");
 
+    guided::SeriesForm seriesForm;
+    seriesForm.term = "1/n^2";
+    guided::Result seriesPreview = guided::makeSeries(seriesForm);
+    check(seriesPreview.ok && seriesPreview.expression == "1/n^2",
+          "series form accepts a general term in n");
+    check(guided::seriesCommand(seriesForm) == ":series 1/n^2",
+          "series form builds the existing convergence command");
+    seriesForm.term.clear();
+    seriesPreview = guided::makeSeries(seriesForm);
+    check(!seriesPreview.ok && !seriesPreview.error.empty(),
+          "empty series term returns a useful error");
+
     guided::GraphForm graph;
     graph.function = "x^2";
     graph.xMin = -2.0;

@@ -17,6 +17,7 @@ public:
 
 private:
     void drawSum(Console &console, Graph &graph, bool &showGraph, VarStore &vars);
+    void drawSeries(Console &console, Graph &graph, bool &showGraph, VarStore &vars);
     void drawIntegral(Console &console, Graph &graph, bool &showGraph,
                       VarStore &vars);
     void drawSolve(Console &console, Graph &graph, bool &showGraph, VarStore &vars);
@@ -29,6 +30,7 @@ private:
     char sumTerm_[256] = "x^2";
     int sumFirst_ = 1;
     int sumLast_ = 10;
+    char seriesTerm_[256] = "1/n^2";
     char integralExpression_[256] = "x^2";
     char integralLower_[64] = "0";
     char integralUpper_[64] = "1";

@@ -4,14 +4,15 @@
 A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut/imgui), [GLFW](https://www.glfw.org) and [OpenGL](https://en.wikipedia.org/wiki/OpenGL). Planned features are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Features:
-•  **Guided workspace** — task-based Sum, Integral, Solve, Differentiate and
-    Graph forms with labeled fields, automatic expression previews and no LaTeX
-    requirement. Sum and Integral are the primary tabs; Calculator remains
+•  **Guided workspace** — task-based Sum, Series, Integral, Solve, Differentiate
+    and Graph forms with labeled fields, automatic expression previews and no LaTeX
+    requirement. Sum, Series and Integral are the primary tabs; Calculator remains
     available as an advanced tool. The Guided window is the default left pane;
     Console, CLI and Variables remain available as advanced tools.
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
     - `:sum x^2 1 4` — finite sum with inclusive integer bounds
+    - `:series 1/n^2` — convergence analysis of a series whose general term uses `n`
     - `:int x^2 0 1` — definite integral with labeled bounds in the Guided form
     - `:solve x^2-2 1 3` — root search in a labeled interval
     - `:diff x^3 2` — numeric derivative; `:diff x^3` for symbolic d/dx
@@ -47,7 +48,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 •  **Linear algebra, by hand** — GUI `:eig [2,1;1,2]` (characteristic polynomial, rational-root + Ruffini, quadratic formula, eigenvectors from `rref(A-λI)`, diagonalizable/defective), `:gs [1,1;1,0]` (Gram-Schmidt with projection coefficients), `:rc [1,2,3;2,4,7]` (Rouché-Capelli: ranks, unique/infinite/no solution); CLI `--eig`/`--gs`/`--rc` (JSON `kind:"eig"`/`"gs"`/`"rc"`).
 •  **Limits & Taylor (Peano) expansions** — GUI `:limit sin(x)/x 0` (two-sided probe with one-sided honesty and ±∞ handling), `:taylor sin(x) 0 5` (derivative table + `c_k = f^(k)(x0)/k!` + little-o remainder); CLI `--limit <a|inf> <expr>` / `--taylor <x0> <n> <expr>` (JSON `kind:"limit"`/`"taylor"`).
 •  **Number theory & combinatorics, traced like homework** — GUI `:gcd 1071 462`, `:bezout`, `:modinv 7 26`, `:cong 6 8 14`, `:crt 2 3 3 5 2 7` (Chinese Remainder), `:prime 360`, `:fact 10`, `:choose 10 3`, `:pascal 6`, `:binom 4` (Newton expansion); CLI `--nt <op> <integers>` (JSON `kind:"nt"`). Every line shows the hand method (Euclid chain, Bézout back-substitution, discriminant-style steps) with a LaTeX render.
-•  **Series convergence tests** — GUI `:series 1/x^2`, CLI `--series <f(n)>`: term test, ratio, root, Leibniz (conditional flagged), p-series comparison with a p-fit from the sampled terms, plus a partial-sum/tail estimate of the sum (e.g. `1/n^2 -> p = 2 > 1, sum ~= 1.6449`).
+•  **Series convergence tests** — Guided **Series** tab and GUI `:series 1/n^2`, CLI `--series <f(n)>`: term test, ratio, root, Leibniz (conditional flagged), p-series comparison with a p-fit from the sampled terms, plus a partial-sum/tail estimate of the sum (e.g. `1/n^2 -> p = 2 > 1, sum ~= 1.6449`). Both `n` and `x` are accepted as the index.
 •  **Vector geometry (module 8)** — GUI `:cross [1,2,3] [4,5,6]`, `:proj`, `:angle`, `:dep`; CLI `--cross/--proj/--angle <u> <v>`, `--dep <rows=vectors>`: component formula + perpendicularity check + parallelogram area, projection coefficient + distance to the line, angle via cos-theta in degrees, rank-based dependence with a relation when dependent.
 •  **Power series, radius included** — GUI `:powseries 1/(x*2^x) [x0]`, CLI `--powseries <x0> <c_n>`: coefficient table, ratio test on |c_n| (with factorial-like decay detection: the ratio itself shrinks → R = ∞), fallback root test, then honest endpoint verdicts by running the full series test battery at x0±R (Σ xⁿ/(n·2ⁿ) → `R = 2, at x = 2: diverges (harmonic-type), at x = -2: converges (Leibniz)`).
 •  **Taylor series of f** — GUI `:taylorseries ln(x) 1`, CLI `--taylorseries <x0> <expr>`: builds the c_k = f^(k)(x0)/k! chain, prints the series, then the radius (nearest-singularity scan with bisection, e.g. ln at 1 -> R = 1) with endpoint convergence verdicts.

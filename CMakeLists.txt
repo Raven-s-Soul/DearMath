@@ -175,6 +175,9 @@ set_tests_properties(cli_series_conv PROPERTIES
 add_test(NAME cli_series_div COMMAND DearMathCLI --series "1/x")
 set_tests_properties(cli_series_div PROPERTIES
     PASS_REGULAR_EXPRESSION "diverges")
+add_test(NAME cli_series_n COMMAND DearMathCLI --json --series "1/n^2")
+set_tests_properties(cli_series_n PROPERTIES
+    PASS_REGULAR_EXPRESSION "converges")
 add_test(NAME cli_cross COMMAND DearMathCLI --cross "[1, 2, 3]" "[4, 5, 6]")
 set_tests_properties(cli_cross PROPERTIES
     PASS_REGULAR_EXPRESSION "\\(-3, 6, -3\\)")
