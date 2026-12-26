@@ -128,6 +128,26 @@ int main()
     check(!seriesPreview.ok && !seriesPreview.error.empty(),
           "empty series term returns a useful error");
 
+    guided::OdeForm odeForm;
+    odeForm.expression = "-y";
+    odeForm.x0 = "0";
+    odeForm.y0 = "1";
+    odeForm.x1 = "1";
+    guided::Result odePreview = guided::makeOde(odeForm);
+    check(odePreview.ok && odePreview.expression == "-y",
+          "ODE form accepts an expression and initial/final points");
+    check(guided::odeCommand(odeForm) == ":ode45 -y 0 1 1",
+          "ODE form builds the adaptive RK45 console command");
+    odeForm.expression.clear();
+    odePreview = guided::makeOde(odeForm);
+    check(!odePreview.ok && !odePreview.error.empty(),
+          "empty ODE expression returns a useful error");
+    odeForm.expression = "-y";
+    odeForm.x1.clear();
+    odePreview = guided::makeOde(odeForm);
+    check(!odePreview.ok && !odePreview.error.empty(),
+          "empty ODE final point returns a useful error");
+
     guided::GraphForm graph;
     graph.function = "x^2";
     graph.xMin = -2.0;

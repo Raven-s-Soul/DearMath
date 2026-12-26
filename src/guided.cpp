@@ -166,4 +166,28 @@ std::string seriesCommand(const SeriesForm &form)
     return ":series " + form.term;
 }
 
+Result makeOde(const OdeForm &form)
+{
+    Result result;
+    if (form.expression.empty())
+    {
+        result.error = "Enter an expression for y' = f(x, y).";
+        return result;
+    }
+    if (form.x0.empty() || form.y0.empty() || form.x1.empty())
+    {
+        result.error = "Enter x0, y0 and the final x1.";
+        return result;
+    }
+    result.ok = true;
+    result.expression = form.expression;
+    return result;
+}
+
+std::string odeCommand(const OdeForm &form)
+{
+    return ":ode45 " + form.expression + " " + form.x0 + " " + form.y0 + " " +
+           form.x1;
+}
+
 } // namespace guided

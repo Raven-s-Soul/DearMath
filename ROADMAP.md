@@ -5,13 +5,13 @@ Things to add and complete. Roughly ordered by priority; ✔ = done, ✘ = not s
 ## Planned features
 
 ### Guided, human-friendly interface (top priority — user request)
-Status 2026-12-26: Sum, Series, Integral, Solve and Differentiate forms implemented;
-the broader visual/UX redesign and ODE/system guided tasks remain open.
+Status 2026-12-26: Sum, Series, Integral, Solve, Differentiate and ODE forms implemented;
+the broader visual/UX redesign and system guided tasks remain open.
 - ✔ UI-free guided-form model with labeled Sum, Series, Integral, Solve,
-  Differentiate and Graph fields, validation, automatic expression previews and
-  no LaTeX requirement.
-- ✔ Guided ImGui window with Sum, Series and Integral as the primary tabs, Solve
-  and Differentiate alongside them, primary actions and field-adjacent status
+  Differentiate, ODE and Graph fields, validation, automatic expression previews
+  and no LaTeX requirement.
+- ✔ Guided ImGui window with Sum, Series and Integral as the primary tabs, Solve,
+  Differentiate and ODE alongside them, primary actions and field-adjacent status
   messages; Calculator is advanced/secondary.
 - ✔ Finite-sum engine with inclusive bounds, validation, a term cap and
   non-finite-result checks; shared by GUI, CLI and tests.
@@ -20,18 +20,21 @@ the broader visual/UX redesign and ODE/system guided tasks remain open.
 - ✔ Series form reuses `:series` / `--json --series`; both `n` and `x` are
   accepted as the integer index, with identifier-safe normalization.
 - ✔ Integral form reuses the existing `:int` command and supports `inf`/`-inf`.
+- ✔ ODE form reuses adaptive `:ode45` and maps to `--json --ode`; the solution
+  trajectory is plotted in Graph.
 - ✘ Complete the broader visual redesign: clearer hierarchy, spacing, readable
   controls and a consistently intuitive layout across all windows.
 - ✘ Reduce reliance on guides further: the interface itself should explain what
   to do next for every task.
-- ✔ Extend the form pattern to Solve and Differentiate; Integral is also covered.
-- ✘ Extend guided forms to other complex tasks such as ODEs and systems.
+- ✔ Extend the form pattern to Solve, Differentiate, Series and ODE; Integral is
+  also covered.
+- ✘ Extend guided forms to other complex tasks such as systems.
 - ✘ Keep the console, CLI and JSON interfaces as advanced/machine surfaces while
   making the guided interface the obvious starting point for new users.
 - Acceptance criteria: a new user can sum, analyze series, integrate, solve,
-  differentiate, calculate and plot without reading a guide or writing LaTeX;
-  existing engine/CLI tests stay green; update `docs/ARCHITECTURE.md` and
-  `README.md` when the interface is implemented.
+  differentiate, solve ODEs, calculate and plot without reading a guide or
+  writing LaTeX; existing engine/CLI tests stay green; update
+  `docs/ARCHITECTURE.md` and `README.md` when the interface is implemented.
 
 ### Variables (next big one)
 - ✔ Engine-level support: named variables resolve during compile

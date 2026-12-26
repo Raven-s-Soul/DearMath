@@ -5,10 +5,10 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
 
 ### Features:
 •  **Guided workspace** — task-based Sum, Series, Integral, Solve, Differentiate
-    and Graph forms with labeled fields, automatic expression previews and no LaTeX
-    requirement. Sum, Series and Integral are the primary tabs; Calculator remains
-    available as an advanced tool. The Guided window is the default left pane;
-    Console, CLI and Variables remain available as advanced tools.
+    and ODE forms with labeled fields, automatic expression previews and no LaTeX
+    requirement, plus the Graph form. Sum, Series and Integral are the primary
+    tabs; Calculator remains available as an advanced tool. The Guided window is
+    the default left pane; Console, CLI and Variables remain available as advanced tools.
 •  **Console window** — type an expression to evaluate it, or use commands:
     - `:plot x^2-3` — set the function graphed in the Graph window (`x` is the variable)
     - `:sum x^2 1 4` — finite sum with inclusive integer bounds
@@ -16,6 +16,7 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     - `:int x^2 0 1` — definite integral with labeled bounds in the Guided form
     - `:solve x^2-2 1 3` — root search in a labeled interval
     - `:diff x^3 2` — numeric derivative; `:diff x^3` for symbolic d/dx
+    - `:ode45 -y 0 1 1` — adaptive RK45 solution of y' = -y, plotted in Graph
     - `:hold on` + `:plot cos(x)` — stack extra curves (own colour + legend) instead of replacing;
       `:hold off` restores replace behaviour, Graph menu clears the stack
     - `:range -5 5 -10 10` — set the graph view (xMin xMax yMin yMax)

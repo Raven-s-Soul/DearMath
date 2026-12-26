@@ -23,6 +23,7 @@ private:
     void drawSolve(Console &console, Graph &graph, bool &showGraph, VarStore &vars);
     void drawDifferentiate(Console &console, Graph &graph, bool &showGraph,
                            VarStore &vars);
+    void drawOde(Console &console, Graph &graph, bool &showGraph, VarStore &vars);
     void drawCalculator(Console &console, Graph &graph, bool &showGraph,
                         VarStore &vars);
     void drawGraphForm(Console &console, Graph &graph, bool &showGraph);
@@ -39,6 +40,10 @@ private:
     char solveUpper_[64] = "3";
     char differentiateExpression_[256] = "x^3";
     char differentiatePoint_[64] = "2";
+    char odeExpression_[256] = "-y";
+    char odeX0_[64] = "0";
+    char odeY0_[64] = "1";
+    char odeX1_[64] = "1";
     char left_[128] = "";
     char right_[128] = "";
     int operation_ = 0;

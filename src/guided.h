@@ -66,6 +66,14 @@ struct SeriesForm
     std::string term; // general term a_n, using n as the index
 };
 
+struct OdeForm
+{
+    std::string expression; // y' = f(x, y)
+    std::string x0 = "0";
+    std::string y0 = "1";
+    std::string x1 = "1";
+};
+
 // Build a safely grouped expression from the calculator form fields.
 Result makeCalculation(const CalculationForm &form);
 
@@ -95,5 +103,9 @@ std::string differentiateCommand(const DifferentiateForm &form);
 // Validate a series convergence form and build its console command.
 Result makeSeries(const SeriesForm &form);
 std::string seriesCommand(const SeriesForm &form);
+
+// Validate an adaptive ODE form and build its console command.
+Result makeOde(const OdeForm &form);
+std::string odeCommand(const OdeForm &form);
 
 } // namespace guided

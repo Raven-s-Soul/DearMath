@@ -22,8 +22,8 @@ paths instead of creating a parallel implementation.
 
 - `src/expression.cpp/.h`: tokenizer, parser, AST, evaluation and symbolic math.
 - `src/guided.cpp/.h`: UI-free validation/expression building for guided forms.
-- `src/guided_window.cpp/.h`: ImGui Sum, Series, Integral, Solve, Differentiate
-  and Graph forms, with the simple Calculator kept as an advanced tab; they
+- `src/guided_window.cpp/.h`: ImGui Sum, Series, Integral, Solve, Differentiate,
+  ODE and Graph forms, with the simple Calculator kept as an advanced tab; they
   delegate to the existing engine, Console and Graph rather than duplicating
   math logic.
 - `src/matrix.cpp/.h`: vectors, matrices and the matrix expression layer.
@@ -87,6 +87,10 @@ optional point for numeric differentiation).
 The Series guided form uses `--json --series <f(n)>` or `:series <f(n)>`;
 both `n` and `x` are accepted as the integer index.
 
+The ODE guided form uses `:ode45 <f(x,y)> <x0> <y0> <x1>` in the console and
+`--json --ode <x0> <y0> <x1> <f(x,y)>` headlessly; both use adaptive RK45 and
+plot the solution trajectory in the GUI.
+
 Read a batch from stdin or use the interactive/script REPL for assignments and
 stateful commands:
 
@@ -104,6 +108,7 @@ DearMathCLI --json --solve 0 3 "x^2-2"
 DearMathCLI --json --int 0 1 "x^2"
 DearMathCLI --json --deriv 2 "x^3"
 DearMathCLI --json --series "1/n^2"
+DearMathCLI --json --ode 0 1 1 "-y"
 DearMathCLI --schema
 ```
 
