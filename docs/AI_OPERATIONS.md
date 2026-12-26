@@ -96,8 +96,9 @@ malformed values, NaN and infinity; integral bounds additionally accept `inf`
 and `-inf` and route those cases to the improper-integral solver.
 
 The CLI applies the same full-token rule to numeric option arguments, including
-Solve, Differentiate, ODE, BDF, limit, Taylor, Taylor-error, power-series,
-Taylor-series and range options. Taylor orders use complete integer tokens.
+Solve, Differentiate, ODE, BDF, limit, limit-steps, Taylor, Taylor-error,
+power-series, Taylor-series, range, sampling, TeX sizing, daemon and log-get
+options. Taylor orders and numeric counts/ports use complete integer tokens.
 Malformed values in these options produce a nonzero exit and a structured JSON
 error with the operation-specific `kind` before any solver runs.
 

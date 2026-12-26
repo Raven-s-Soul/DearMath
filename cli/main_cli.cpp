@@ -752,7 +752,11 @@ int main(int argc, char **argv)
         }
         if (std::strcmp(argv[i], "--daemon") == 0 && i + 1 < argc)
         {
-            daemonPort = std::atoi(argv[++i]);
+            int requestedPort = 0;
+            if (!parseIntToken(argv[++i], requestedPort))
+                recordOptionError("daemon", "Daemon port must be an integer");
+            else
+                daemonPort = requestedPort;
             continue;
         }
         if (std::strcmp(argv[i], "--tex") == 0 && i + 1 < argc)
@@ -814,7 +818,11 @@ int main(int argc, char **argv)
         }
         if (std::strcmp(argv[i], "--samples") == 0 && i + 1 < argc)
         {
-            pointSamples = std::max(4, std::atoi(argv[++i]));
+            int requestedSamples = 0;
+            if (!parseIntToken(argv[++i], requestedSamples))
+                recordOptionError("samples", "Sample count must be an integer");
+            else
+                pointSamples = std::max(4, requestedSamples);
             continue;
         }
         if (std::strcmp(argv[i], "--improper") == 0 && i + 3 < argc)
@@ -838,6 +846,12 @@ int main(int argc, char **argv)
         {
             serKind = argv[i] + 2;
             serArg.push_back(argv[++i]);
+            if (std::strcmp(serKind, "limsteps") == 0)
+            {
+                double point = 0.0;
+                if (!parseAnalysisNumber(serArg[0].c_str(), point, true))
+                    recordOptionError("limsteps", "Limit point must be a number, inf or -inf");
+            }
             if (std::strcmp(serKind, "cross") == 0 ||
                 std::strcmp(serKind, "proj") == 0 ||
                 std::strcmp(serKind, "angle") == 0 ||
@@ -987,7 +1001,11 @@ int main(int argc, char **argv)
         }
         if (std::strcmp(argv[i], "--texsize") == 0 && i + 1 < argc)
         {
-            texSize = static_cast<float>(std::atof(argv[++i]));
+            double requestedSize = 0.0;
+            if (!parseAnalysisNumber(argv[++i], requestedSize))
+                recordOptionError("texsize", "LaTeX font size must be a finite number");
+            else
+                texSize = static_cast<float>(requestedSize);
             continue;
         }
         if (std::strcmp(argv[i], "--exec") == 0 && i + 1 < argc)
@@ -1004,7 +1022,11 @@ int main(int argc, char **argv)
         {
             doLogget = true;
             if (i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0])))
-                loggetN = std::atoi(argv[++i]);
+            {
+                const char *count = argv[++i];
+                if (!parseIntToken(count, loggetN))
+                    recordOptionError("logget", "Log tail count must be an integer");
+            }
             continue;
         }
         if (std::strcmp(argv[i], "--plot") == 0 && i + 1 < argc)
@@ -1201,15 +1223,18 @@ int main(int argc, char **argv)
             st2 = tri::triIneqSteps(serArg[0]);
         else if (std::strcmp(serKind, "limsteps") == 0)
         {
-            auto parTok = [](const std::string &s) -> double
+            double point = 0.0;
+            if (!parseAnalysisNumber(serArg[0].c_str(), point, true))
             {
-                if (s == "inf" || s == "+inf")
-                    return std::numeric_limits<double>::infinity();
-                if (s == "-inf")
-                    return -std::numeric_limits<double>::infinity();
-                return std::atof(s.c_str());
-            };
-            st2 = lim::limitSteps(serArg[1], parTok(serArg[0]));
+                const std::string error = "Limit point must be a number, inf or -inf";
+                if (g_json)
+                    std::printf("{\"ok\":false,\"kind\":\"limsteps\",\"error\":\"%s\"}\n",
+                                jsonEscape(error).c_str());
+                else
+                    std::fprintf(stderr, "%s\n", error.c_str());
+                return 1;
+            }
+            st2 = lim::limitSteps(serArg[1], point);
         }
         else if (std::strcmp(serKind, "improper") == 0)
         {

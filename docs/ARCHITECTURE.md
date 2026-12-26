@@ -89,7 +89,8 @@ locally -> green -> commit.
   (console, graph labels, CLI) — never hand-roll %.10g again.
 - Guided numeric fields must consume the complete token; never use `atof`-style
   fallback that silently turns malformed input into zero. The same rule applies
-  to the CLI analysis, BDF, limit, Taylor, series and range options.
+  to CLI numeric options, including analysis, BDF, limit/limit-steps, Taylor,
+  series, range, sampling, TeX sizing, daemon and log-get settings.
 - Every engine feature lands with a unit test first (tests are the spec).
 - CLI --json output must stay valid JSON per line in ALL paths, errors
   included (an agent parses it; see `emitJson`).
