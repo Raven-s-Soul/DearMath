@@ -115,6 +115,9 @@ A desktop graphing calculator built with [Dear ImGui](https://github.com/ocornut
     echo "x^2 = bad" | DearMathCLI --json -
     {"ok":false,"input":"x^2 = bad","kind":"var","error":"..."}
     ```
+    Numeric option arguments are validated as complete tokens. Malformed values
+    in analysis, BDF, limit, Taylor, power-series and range options return a
+    nonzero exit with a structured JSON error instead of being coerced to zero.
     `DearMathCLI --schema` prints a machine-readable capability manifest
     (syntax, function lists, JSON schemas, daemon protocol) that an AI
     agent can turn directly into tool definitions.

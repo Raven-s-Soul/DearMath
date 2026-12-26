@@ -194,6 +194,19 @@ bool parseAnalysisNumber(const char *text, double &value, bool allowInfinity = f
     return allowInfinity || std::isfinite(value);
 }
 
+bool parseIntToken(const char *text, int &value)
+{
+    if (!text || !*text)
+        return false;
+    char *end = nullptr;
+    const long long parsed = std::strtoll(text, &end, 10);
+    if (end == text || *end != '\0' ||
+        parsed < std::numeric_limits<int>::min() || parsed > std::numeric_limits<int>::max())
+        return false;
+    value = static_cast<int>(parsed);
+    return true;
+}
+
 void emitJson(const std::string &input, const char *kind, const math::Value &v)
 {
     std::printf("{\"ok\":%s,\"input\":\"%s\",\"kind\":\"%s\"",
@@ -674,6 +687,15 @@ int main(int argc, char **argv)
     int analysisKind = -1;      // --solve a b / --int a b / --deriv x0 / --ode x0 y0 x1
     double analysisArg[3] = {0.0, 0.0, 0.0};
     std::string analysisError;
+    std::string optionError;
+    std::string optionErrorKind;
+    auto recordOptionError = [&](const char *kind, const std::string &message) {
+        if (optionError.empty())
+        {
+            optionErrorKind = kind;
+            optionError = message;
+        }
+    };
     float texSize = 28.0f;
     plot::Range plotRange;
     bool haveRange = false;
@@ -853,50 +875,81 @@ int main(int argc, char **argv)
                 limA = -1.0;
             }
             else
-                limA = std::atof(tok.c_str());
+            {
+                if (!parseAnalysisNumber(tok.c_str(), limA))
+                    recordOptionError("limit", "Limit point must be a finite number");
+            }
             continue;
         }
         if (std::strcmp(argv[i], "--taylor") == 0 && i + 2 < argc)
         {
             taylorMode = true;
-            tayX0 = std::atof(argv[++i]);
-            tayN = std::atoi(argv[++i]);
+            const char *x0 = argv[++i];
+            const char *order = argv[++i];
+            const bool x0Ok = parseAnalysisNumber(x0, tayX0);
+            const bool orderOk = parseIntToken(order, tayN);
+            if (!x0Ok)
+                recordOptionError("taylor", "Taylor point must be a finite number");
+            if (!orderOk)
+                recordOptionError("taylor", "Taylor order must be an integer");
             continue;
         }
         if (std::strcmp(argv[i], "--taylorerr") == 0 && i + 3 < argc)
         {
             teMode = true;
-            teX0 = std::atof(argv[++i]);
-            teN = std::atoi(argv[++i]);
-            teX = std::atof(argv[++i]);
+            const char *x0 = argv[++i];
+            const char *order = argv[++i];
+            const char *x = argv[++i];
+            const bool x0Ok = parseAnalysisNumber(x0, teX0);
+            const bool orderOk = parseIntToken(order, teN);
+            const bool xOk = parseAnalysisNumber(x, teX);
+            if (!x0Ok)
+                recordOptionError("taylorerr", "Taylor-error point must be a finite number");
+            if (!orderOk)
+                recordOptionError("taylorerr", "Taylor-error order must be an integer");
+            if (!xOk)
+                recordOptionError("taylorerr", "Taylor-error evaluation point must be a finite number");
             continue;
         }
         if (std::strcmp(argv[i], "--powseries") == 0 && i + 1 < argc)
         {
             powMode = true;
-            powX0 = std::atof(argv[++i]);
+            const char *x0 = argv[++i];
+            if (!parseAnalysisNumber(x0, powX0))
+                recordOptionError("powseries", "Power-series point must be a finite number");
             continue;
         }
         if (std::strcmp(argv[i], "--taylorseries") == 0 && i + 1 < argc)
         {
             tsMode = true;
-            tsX0 = std::atof(argv[++i]);
+            const char *x0 = argv[++i];
+            if (!parseAnalysisNumber(x0, tsX0))
+                recordOptionError("taylorseries", "Taylor-series point must be a finite number");
             continue;
         }
         if (std::strcmp(argv[i], "--bdf") == 0 && i + 3 < argc)
         {
             // Stiff IVP: --bdf x0 y0 x1 "<f(x,y)>"
             bdfMode = true;
-            bdfArg[0] = std::atof(argv[++i]);
-            bdfArg[1] = std::atof(argv[++i]);
-            bdfArg[2] = std::atof(argv[++i]);
+            const char *x0 = argv[++i];
+            const char *y0 = argv[++i];
+            const char *x1 = argv[++i];
+            const bool x0Ok = parseAnalysisNumber(x0, bdfArg[0]);
+            const bool y0Ok = parseAnalysisNumber(y0, bdfArg[1]);
+            const bool x1Ok = parseAnalysisNumber(x1, bdfArg[2]);
+            if (!x0Ok || !y0Ok || !x1Ok)
+                recordOptionError("bdf", "BDF points must be finite numbers");
             continue;
         }
         if (std::strcmp(argv[i], "--solve") == 0 && i + 2 < argc)
         {
             analysisKind = 0;
-            analysisArg[0] = std::atof(argv[++i]);
-            analysisArg[1] = std::atof(argv[++i]);
+            const char *lower = argv[++i];
+            const char *upper = argv[++i];
+            const bool lowerOk = parseAnalysisNumber(lower, analysisArg[0]);
+            const bool upperOk = parseAnalysisNumber(upper, analysisArg[1]);
+            if (!lowerOk || !upperOk)
+                analysisError = "Solve bounds must be finite numbers";
             continue;
         }
         if (std::strcmp(argv[i], "--int") == 0 && i + 2 < argc)
@@ -913,16 +966,23 @@ int main(int argc, char **argv)
         if (std::strcmp(argv[i], "--deriv") == 0 && i + 1 < argc)
         {
             analysisKind = 2;
-            analysisArg[0] = std::atof(argv[++i]);
+            const char *point = argv[++i];
+            if (!parseAnalysisNumber(point, analysisArg[0]))
+                analysisError = "Derivative point must be a finite number";
             continue;
         }
         if (std::strcmp(argv[i], "--ode") == 0 && i + 3 < argc)
         {
             // Adaptive RK45 IVP: --ode x0 y0 x1 "<f(x,y)>"
             analysisKind = 3;
-            analysisArg[0] = std::atof(argv[++i]);
-            analysisArg[1] = std::atof(argv[++i]);
-            analysisArg[2] = std::atof(argv[++i]);
+            const char *x0 = argv[++i];
+            const char *y0 = argv[++i];
+            const char *x1 = argv[++i];
+            const bool x0Ok = parseAnalysisNumber(x0, analysisArg[0]);
+            const bool y0Ok = parseAnalysisNumber(y0, analysisArg[1]);
+            const bool x1Ok = parseAnalysisNumber(x1, analysisArg[2]);
+            if (!x0Ok || !y0Ok || !x1Ok)
+                analysisError = "ODE points must be finite numbers";
             continue;
         }
         if (std::strcmp(argv[i], "--texsize") == 0 && i + 1 < argc)
@@ -954,14 +1014,35 @@ int main(int argc, char **argv)
         }
         if (std::strcmp(argv[i], "--range") == 0 && i + 2 < argc)
         {
-            plotRange.xmin = std::atof(argv[++i]);
-            plotRange.xmax = std::atof(argv[++i]);
+            const char *a = argv[++i];
+            const char *b = argv[++i];
+            const bool aOk = parseAnalysisNumber(a, plotRange.xmin);
+            const bool bOk = parseAnalysisNumber(b, plotRange.xmax);
+            if (!aOk || !bOk)
+                recordOptionError("range", "Range bounds must be finite numbers");
             haveRange = true;
             continue;
         }
         args.push_back(argv[i]);
     }
     const char *a0 = args.empty() ? nullptr : args[0];
+
+    if (!optionError.empty())
+    {
+        std::string source = a0 ? a0 : "";
+        for (size_t i = 1; i < args.size(); ++i)
+        {
+            source += " ";
+            source += args[i];
+        }
+        const char *kind = optionErrorKind.empty() ? "value" : optionErrorKind.c_str();
+        if (g_json)
+            std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"%s\",\"error\":\"%s\"}\n",
+                        jsonEscape(source).c_str(), kind, jsonEscape(optionError).c_str());
+        else
+            std::fprintf(stderr, "%s\n", optionError.c_str());
+        return 1;
+    }
 
     if (daemonPort > 0)
     {
@@ -1469,11 +1550,14 @@ int main(int argc, char **argv)
             return 0;
         }
 
-        if (analysisKind == 1 && !analysisError.empty())
+        if (analysisKind >= 0 && !analysisError.empty())
         {
+            const char *kindName = analysisKind == 0 ? "root"
+                                   : analysisKind == 1 ? "integral"
+                                   : analysisKind == 2 ? "derivative" : "ode";
             if (g_json)
-                std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"integral\",\"error\":\"%s\"}\n",
-                            jsonEscape(expr).c_str(), jsonEscape(analysisError).c_str());
+                std::printf("{\"ok\":false,\"input\":\"%s\",\"kind\":\"%s\",\"error\":\"%s\"}\n",
+                            jsonEscape(expr).c_str(), kindName, jsonEscape(analysisError).c_str());
             else
                 std::fprintf(stderr, "%s\n", analysisError.c_str());
             return 1;
